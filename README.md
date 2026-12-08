@@ -29,6 +29,13 @@ Setelah file itu tersimpan di komputer, Anda tidak butuh koneksi internet sama s
 
 Kalau hasilnya lebih dari satu file, semuanya dikemas otomatis dalam satu file ZIP.
 
+### Pratinjau
+
+- **Pratinjau hasil:** setelah diproses, hasilnya tampil dulu di layar sebelum diunduh. Kalau belum pas, klik **Ubah pengaturan** untuk kembali tanpa mengulang dari awal.
+- **Penampil layar penuh:** klik thumbnail mana pun untuk memperbesar halaman. Gunakan tombol ‹ › atau panah kiri/kanan di keyboard untuk berpindah halaman, dan Esc untuk menutup.
+- **Pratinjau langsung:** di alat Watermark dan Nomor Halaman, contoh halaman ikut berubah setiap kali pengaturan diubah.
+- **Pilih halaman dengan klik:** di alat Pisah PDF dan Hapus Halaman, cukup klik halamannya. Nomor halaman akan terisi otomatis.
+
 ### Catatan
 
 - **Kompres PDF** mengubah halaman menjadi gambar. Akibatnya, teks di hasilnya tidak bisa dipilih atau dicari lagi. Cara ini paling efektif untuk PDF hasil scan. Kalau hasil kompresi justru lebih besar, alat ini memakai file asli.

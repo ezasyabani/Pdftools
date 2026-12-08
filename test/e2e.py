@@ -15,8 +15,11 @@ def run(page, tool, files, setup=None, expect_err=None):
     if expect_err:
         page.click('#go'); page.wait_for_timeout(1500)
         s=page.inner_text('#status'); print(tool,'ERR->',s); return s
+    page.click('#go')
+    page.wait_for_selector('#resultArea:not(.hidden)', timeout=30000)
+    page.wait_for_function("document.querySelectorAll('#rgrid canvas, #rgrid img').length>0 || document.querySelector('#rgrid .more')", timeout=15000)
     with page.expect_download(timeout=30000) as d:
-        page.click('#go')
+        page.click('#dl')
     dl=d.value; p=OUT+tool+'_'+dl.suggested_filename; dl.save_as(p)
     print(tool,'->',dl.suggested_filename, os.path.getsize(p), page.inner_text('#resultInfo'))
     return p
@@ -44,5 +47,46 @@ with sync_playwright() as pw:
     run(page,'unlock',['locked.pdf'],lambda p:p.fill('#o_up','rahasia'))
     run(page,'merge',['locked.pdf','a.pdf'],expect_err=True)
     page.screenshot(path=OUT+'last.png', full_page=True)
+    # --- preview features ---
+    page.set_viewport_size({'width':1280,'height':860})
+    # 1) result preview + viewer
+    run(page,'watermark',['b.pdf'])
+    page.screenshot(path=OUT+'result.png')
+    page.click('#rgrid .fcard'); page.wait_for_selector('#vCanvas canvas'); page.wait_for_timeout(300)
+    assert 'Halaman 1 / 5' in page.inner_text('#vPage'), page.inner_text('#vPage')
+    page.keyboard.press('ArrowRight'); page.wait_for_timeout(500)
+    assert 'Halaman 2 / 5' in page.inner_text('#vPage')
+    page.screenshot(path=OUT+'viewer.png'); page.keyboard.press('Escape')
+    assert page.is_hidden('#viewer'); print('viewer OK')
+    # 2) edit settings keeps state
+    page.click('#edit'); assert page.is_visible('#workArea'); print('edit OK')
+    # 3) live preview reacts
+    page.goto(URL+'#numbers'); page.reload(); page.wait_for_selector('#loading', state='detached')
+    page.set_input_files('#picker',[T+'b.pdf']); page.wait_for_selector('#pv canvas', timeout=15000)
+    page.select_option('#o_nf','Halaman {n} dari {t}'); page.wait_for_timeout(900)
+    page.click('#pvNext'); page.wait_for_timeout(900)
+    assert 'hal. 2/5' in page.inner_text('#pvInfo'); page.screenshot(path=OUT+'live_numbers.png'); print('live numbers OK')
+    page.goto(URL+'#watermark'); page.reload(); page.wait_for_selector('#loading', state='detached')
+    page.set_input_files('#picker',[T+'r.pdf']); page.wait_for_selector('#pv canvas', timeout=15000)
+    page.fill('#o_wt','DRAFT'); page.select_option('#o_wp','tile'); page.wait_for_timeout(900); page.screenshot(path=OUT+'live_wm.png')
+    page.click('#pv'); page.wait_for_selector('#vCanvas canvas'); page.keyboard.press('Escape'); print('live wm OK')
+    # 4) click-to-select pages
+    page.goto(URL+'#remove'); page.reload(); page.wait_for_selector('#loading', state='detached')
+    page.set_input_files('#picker',[T+'b.pdf']); page.wait_for_selector('.fcard.pick'); page.wait_for_timeout(800)
+    c=page.query_selector_all('.fcard.pick'); c[1].click(); page.query_selector_all('.fcard.pick')[2].click(); page.query_selector_all('.fcard.pick')[4].click()
+    assert page.input_value('#o_del')=='2-3, 5', page.input_value('#o_del')
+    page.fill('#o_del','1, 4'); page.wait_for_timeout(200)
+    assert len(page.query_selector_all('.fcard.deleted'))==2
+    page.screenshot(path=OUT+'remove_pick.png'); print('remove pick OK')
+    page.goto(URL+'#split'); page.reload(); page.wait_for_selector('#loading', state='detached')
+    page.set_input_files('#picker',[T+'b.pdf']); page.wait_for_selector('.fcard'); page.wait_for_timeout(600)
+    page.check('input[value=extract]'); page.query_selector_all('.fcard.pick')[0].click(); page.query_selector_all('.fcard.pick')[3].click()
+    assert page.input_value('#o_ranges')=='1, 4'
+    p2=run_existing=None
+    page.click('#go'); page.wait_for_selector('#resultArea:not(.hidden)'); page.wait_for_function("document.querySelectorAll('#rgrid canvas').length==2", timeout=15000)
+    page.screenshot(path=OUT+'split_result.png'); print('split pick OK')
+    # 5) organize viewer respects rotation; ZIP result grid
+    run(page,'pdf2img',['b.pdf']); page.click('#rgrid .fcard'); page.wait_for_selector('#vCanvas img'); page.keyboard.press('Escape'); print('zip images grid OK')
+    run(page,'protect',['a.pdf'],lambda p:(p.fill('#o_p1','x'),p.fill('#o_p2','x'))); page.screenshot(path=OUT+'protect_result.png'); print('protected preview OK')
     b.close()
 print('ERRORS:',errs)

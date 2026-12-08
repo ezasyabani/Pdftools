@@ -81,6 +81,40 @@ main{max-width:1180px;margin:0 auto;padding:36px 24px 80px}
 .result p{color:var(--muted);margin:0 0 20px}
 .result .dl{display:inline-block;background:var(--accent);color:#fff;text-decoration:none;border-radius:12px;padding:15px 30px;font-size:18px;font-weight:600}
 .result .again{display:block;margin:16px auto 0;background:none;border:none;color:var(--muted);cursor:pointer;text-decoration:underline}
+.ractions{display:flex;gap:12px;justify-content:center;flex-wrap:wrap;align-items:center}
+.btn2{background:#fff;border:1px solid var(--line);border-radius:12px;padding:14px 22px;font-size:16px;cursor:pointer;color:var(--ink)}
+.btn2:hover{border-color:var(--ink)}
+.rgrid{display:flex;flex-wrap:wrap;gap:14px;justify-content:center;margin:4px 0 24px;max-height:62vh;overflow:auto;padding:8px;background:#f3f2ee;border-radius:12px}
+.rgrid .more{align-self:center;color:var(--muted);font-size:14px;padding:10px}
+.fcard.view{cursor:zoom-in}
+.fcard.pick{cursor:pointer}
+.fcard.sel{border-color:var(--accent);box-shadow:inset 0 0 0 2px var(--accent);background:var(--accent-soft)}
+.fcard .check{position:absolute;top:-8px;right:-8px;width:24px;height:24px;border-radius:50%;background:var(--accent);color:#fff;display:grid;place-items:center;font-size:13px;font-weight:700}
+.fcard .thumb{cursor:zoom-in;position:relative}
+.fcard.pick .thumb{cursor:pointer}
+.fcard .zoom{position:absolute;top:16px;left:16px;width:28px;height:28px;border-radius:8px;border:1px solid var(--line);background:rgba(255,255,255,.95);cursor:zoom-in;display:grid;place-items:center;opacity:0;transition:opacity .12s;z-index:2;padding:0}
+.fcard .zoom svg{width:15px;height:15px}
+.fcard:hover .zoom{opacity:1}
+@media(hover:none){.fcard .zoom{opacity:1}}
+.pv{border:1px solid var(--line);border-radius:10px;background:#efeee9;display:grid;place-items:center;min-height:200px;padding:10px;cursor:zoom-in;position:relative}
+.pv canvas{max-width:100%;max-height:360px;box-shadow:0 2px 10px rgba(0,0,0,.15);background:#fff;display:block}
+.pv .pvmsg{font-size:13px;color:var(--muted);text-align:center;padding:10px}
+.pvnav{display:flex;justify-content:space-between;align-items:center;font-size:13px;color:var(--muted);margin:8px 0 16px}
+.pvnav button{border:1px solid var(--line);background:#fff;border-radius:7px;padding:3px 10px;cursor:pointer}
+.pvnav button:disabled{opacity:.4;cursor:default}
+.viewer{position:fixed;inset:0;background:rgba(18,18,20,.9);z-index:40;display:flex;flex-direction:column}
+.viewer .vh{display:flex;align-items:center;gap:12px;padding:12px 18px;color:#fff}
+.viewer .vn{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1}
+.viewer .vp{font-size:14px;opacity:.85;white-space:nowrap}
+.viewer .vh button{background:rgba(255,255,255,.14);border:none;color:#fff;border-radius:8px;padding:7px 13px;cursor:pointer;font-size:15px}
+.viewer .vb{flex:1;position:relative;overflow:hidden}
+.viewer .vc{position:absolute;inset:0 76px 20px;display:flex;align-items:center;justify-content:center}
+.viewer .vc canvas,.viewer .vc img{box-shadow:0 6px 30px rgba(0,0,0,.5);background:#fff;max-width:100%;max-height:100%;object-fit:contain}
+.viewer .nav{position:absolute;top:50%;transform:translateY(-50%);width:48px;height:48px;border-radius:50%;border:none;background:rgba(255,255,255,.16);color:#fff;font-size:24px;cursor:pointer;z-index:2}
+.viewer .nav:hover{background:rgba(255,255,255,.28)}
+.viewer .nav.prev{left:14px}.viewer .nav.next{right:14px}
+.viewer .nav:disabled{opacity:.2;cursor:default}
+.viewer .vload{color:#fff;opacity:.7;font-size:14px}
 .note{font-size:13px;background:#fff8e6;border:1px solid #f1dfb0;color:#6d4c00;border-radius:9px;padding:9px 11px;margin-bottom:14px}
 footer{text-align:center;color:var(--muted);font-size:13px;padding:20px}
 .hidden{display:none!important}
@@ -124,13 +158,25 @@ footer{text-align:center;color:var(--muted);font-size:13px;padding:20px}
     </div>
 
     <div id="resultArea" class="panel result hidden">
-      <h3>Selesai!</h3>
+      <h3>Hasilnya siap</h3>
       <p id="resultInfo"></p>
-      <a class="dl" id="dl" href="#">Unduh hasil</a>
+      <div class="rgrid" id="rgrid"></div>
+      <div class="ractions">
+        <button class="btn2" id="edit" type="button">← Ubah pengaturan</button>
+        <a class="dl" id="dl" href="#">Unduh hasil</a>
+      </div>
       <button class="again" id="again">Proses file lain</button>
     </div>
   </section>
 </main>
+<div class="viewer hidden" id="viewer" role="dialog" aria-modal="true">
+  <div class="vh"><span class="vn" id="vName"></span><span class="vp" id="vPage"></span><button type="button" id="vClose" title="Tutup (Esc)">✕ Tutup</button></div>
+  <div class="vb" id="vBody">
+    <button class="nav prev" id="vPrev" type="button" title="Sebelumnya (←)">‹</button>
+    <div class="vc" id="vCanvas"></div>
+    <button class="nav next" id="vNext" type="button" title="Berikutnya (→)">›</button>
+  </div>
+</div>
 <footer>PDF Lokal · dibuat dengan pdf-lib dan PDF.js · bisa dipakai tanpa koneksi internet</footer>
 <input type="file" id="picker" class="hidden" multiple>
 
@@ -245,8 +291,8 @@ async function makeZip(entries){ // [{name, blob}]
 }
 function uniqueNames(entries){const seen={};for(const e of entries){let n=e.name,i=1;while(seen[n]){const m=e.name.match(/^(.*?)(\.[^.]+)?$/);n=`${m[1]} (${++i})${m[2]||""}`;}seen[n]=1;e.name=n;}return entries;}
 async function packResults(entries,zipName){
-  if(entries.length===1) return entries[0];
-  return {name:zipName,blob:await makeZip(uniqueNames(entries))};
+  if(entries.length===1) return {...entries[0],entries};
+  return {name:zipName,blob:await makeZip(uniqueNames(entries)),entries};
 }
 
 /* ---- map visual (as displayed) coords to PDF user space, honoring /Rotate ---- */
@@ -286,8 +332,10 @@ function loadImage(blob){return new Promise((res,rej)=>{const url=URL.createObje
 
 /* ---------------- App state ---------------- */
 let current=null;      // current tool
-let items=[];          // [{id,file,bytes,kind}]
-let pages=[];          // organize: [{src,index,rot,deleted}]
+let items=[];          // [{id,file,bytes,thumbBox,pageCount}]
+let pages=[];          // page grid: [{index,rot,deleted,sel}]
+let pageThumbs=[];     // canvases, by original page index
+let gridToken=0;
 let lastUrl=null;
 let uid=0;
 
@@ -308,11 +356,46 @@ const ICONS={
 };
 const COLORS={merge:"#fbe9e7",split:"#fbe9e7",organize:"#e8f0fe",remove:"#e8f0fe",rotate:"#e8f0fe",compress:"#e6f4ea",img2pdf:"#fff4e0",pdf2img:"#fff4e0",watermark:"#f3e8fd",numbers:"#f3e8fd",protect:"#eceff1",unlock:"#eceff1"};
 const STROKE={merge:"#d9342b",split:"#d9342b",organize:"#1a63d6",remove:"#1a63d6",rotate:"#1a63d6",compress:"#1f8a4c",img2pdf:"#c27400",pdf2img:"#c27400",watermark:"#8031c9",numbers:"#8031c9",protect:"#455a64",unlock:"#455a64"};
+const ZOOM_SVG='<svg viewBox="0 0 24 24" fill="none" stroke="#333" stroke-width="2.2" stroke-linecap="round"><circle cx="10.5" cy="10.5" r="6"/><path d="M15 15l5 5M10.5 8v5M8 10.5h5"/></svg>';
+const PV_HTML=`<div id="pvWrap" class="hidden"><label class="l" style="font-size:13px;font-weight:600;display:block;margin-bottom:6px">Pratinjau langsung</label>
+  <div class="pv" id="pv" title="Klik untuk memperbesar"><div class="pvmsg">Memuat…</div></div>
+  <div class="pvnav"><button type="button" id="pvPrev">‹</button><span id="pvInfo"></span><button type="button" id="pvNext">›</button></div></div>`;
+
+/* --- watermark & page numbers: shared drawing code (used by preview and by the real run) --- */
+function readWm(){
+  const text=$("#o_wt").value.trim();if(!text) throw new Error("Isi teks watermark.");
+  return {text,size:+$("#o_ws").value||60,color:hexToRgb($("#o_wc").value),op:+$("#o_wo").value/100,ang:+$("#o_wa").value,tile:$("#o_wp").value==="tile"};
+}
+function drawWatermark(p,o,font){
+  const tw=font.widthOfTextAtSize(o.text,o.size),th=o.size*0.7,t=o.ang*Math.PI/180;
+  const {vw,vh,r}=visualBox(p);const centers=[];
+  if(o.tile){const sx=tw*Math.abs(Math.cos(t))+o.size*2.2,sy=tw*Math.abs(Math.sin(t))+o.size*2.2;
+    for(let y=sy/2;y<vh+sy/2;y+=sy)for(let x=sx/2;x<vw+sx/2;x+=sx)centers.push([x,y]);}
+  else centers.push([vw/2,vh/2]);
+  for(const[cx,cy]of centers){
+    const vx=cx-(tw/2)*Math.cos(t)+(th/2)*Math.sin(t),vy=cy-(tw/2)*Math.sin(t)-(th/2)*Math.cos(t);
+    const u=toUser(p,vx,vy);
+    p.drawText(o.text,{x:u.x,y:u.y,size:o.size,font,color:o.color,opacity:o.op,rotate:PL.degrees(o.ang+r)});
+  }
+}
+function readNum(){return {pos:$("#o_np").value,fmt:$("#o_nf").value,start:+$("#o_ns").value||1,size:+$("#o_nz").value||11,skip:$("#o_nskip").checked};}
+function numberText(i,count,o){ // i = 0-based page index, count = page count
+  if(o.skip&&i===0) return null;
+  const total=count-(o.skip?1:0)+o.start-1;
+  return o.fmt.replace("{n}",i-(o.skip?1:0)+o.start).replace("{t}",total);
+}
+function drawNumber(p,txt,o,font){
+  const {vw,vh,r}=visualBox(p);const m=Math.max(24,Math.min(vw,vh)*0.045);const w=font.widthOfTextAtSize(txt,o.size);
+  const vx=o.pos[1]==="c"?(vw-w)/2:o.pos[1]==="r"?vw-m-w:m;
+  const vy=o.pos[0]==="b"?m*0.8:vh-m*0.8-o.size*0.7;
+  const u=toUser(p,vx,vy);
+  p.drawText(txt,{x:u.x,y:u.y,size:o.size,font,color:PL.rgb(.15,.15,.15),rotate:PL.degrees(r)});
+}
 
 const TOOLS=[
  {id:"merge",name:"Gabung PDF",desc:"Satukan beberapa PDF menjadi satu file, dengan urutan yang Anda tentukan.",
   accept:"pdf",multiple:true,reorder:true,min:2,action:"Gabungkan PDF",
-  opts:()=>`<div class="help" style="margin-bottom:12px">Seret kartu file untuk mengubah urutan. File paling kiri akan menjadi bagian awal.</div>`,
+  opts:()=>`<div class="help" style="margin-bottom:12px">Seret kartu file untuk mengubah urutan. File paling kiri akan menjadi bagian awal. Klik thumbnail untuk melihat isinya.</div>`,
   async run(){
     const out=await PL.PDFDocument.create();
     for(let i=0;i<items.length;i++){
@@ -323,15 +406,27 @@ const TOOLS=[
     return {name:"gabungan.pdf",blob:pdfBlob(await out.save())};
   }},
  {id:"split",name:"Pisah PDF",desc:"Pisahkan halaman menjadi beberapa file, atau ambil halaman tertentu saja.",
-  accept:"pdf",multiple:false,action:"Pisahkan PDF",
+  accept:"pdf",multiple:false,pageGrid:true,selInput:"#o_ranges",action:"Pisahkan PDF",
   opts:()=>`
    <div class="field seg">
      <label><input type="radio" name="mode" value="each" checked> <span>Setiap halaman jadi file terpisah</span></label>
      <label><input type="radio" name="mode" value="ranges"> <span>Per rentang (tiap rentang jadi satu file)</span></label>
      <label><input type="radio" name="mode" value="extract"> <span>Ambil halaman tertentu ke satu file</span></label>
    </div>
-   <div class="field" id="rangeField"><label class="l">Halaman</label><input type="text" id="o_ranges" placeholder="contoh: 1-3, 4-6, 7">
-   <div class="help">Pisahkan dengan koma. "8-" berarti halaman 8 sampai akhir.</div></div>`,
+   <div class="field" id="rangeField"><label class="l" id="rangeLabel">Halaman</label><input type="text" id="o_ranges" placeholder="contoh: 1-3, 4-6, 7">
+   <div class="help" id="rangeHelp"></div></div>`,
+  selMode(){const m=document.querySelector('input[name=mode]:checked').value;return m==="extract"?"pick":m==="ranges"?"show":"off";},
+  setup(){
+    const f=()=>{
+      const m=document.querySelector('input[name=mode]:checked').value;
+      $("#rangeField").classList.toggle("hidden",m==="each");
+      $("#rangeLabel").textContent=m==="extract"?"Halaman yang diambil":"Rentang halaman";
+      $("#o_ranges").placeholder=m==="extract"?"contoh: 1, 3, 5-7":"contoh: 1-3, 4-6, 7";
+      $("#rangeHelp").textContent=m==="extract"?"Klik halaman di sebelah kiri untuk memilih, atau ketik nomornya.":"Pisahkan rentang dengan koma. \"8-\" berarti halaman 8 sampai akhir. Halaman yang tercakup ditandai di sebelah kiri.";
+      if(pages.length){textToSel();renderPageGrid();}
+    };
+    document.querySelectorAll('input[name=mode]').forEach(r=>r.onchange=f);f();
+  },
   async run(){
     const src=await loadPdfLib(items[0].bytes);const n=src.getPageCount();
     const mode=document.querySelector('input[name=mode]:checked').value;const b=baseName(items[0].file.name);
@@ -348,13 +443,12 @@ const TOOLS=[
       res.push({name:`${b}_${groups[g].label}.pdf`,blob:pdfBlob(await out.save())});
     }
     return packResults(res,`${b}_terpisah.zip`);
-  },
-  setup(){const f=()=>$("#rangeField").classList.toggle("hidden",document.querySelector('input[name=mode]:checked').value==="each");document.querySelectorAll('input[name=mode]').forEach(r=>r.onchange=f);f();}},
+  }},
  {id:"organize",name:"Atur Halaman",desc:"Lihat semua halaman, lalu urutkan ulang, putar, atau hapus halaman tertentu.",
-  accept:"pdf",multiple:false,organize:true,action:"Simpan perubahan",
-  opts:()=>`<div class="help">Seret halaman untuk mengubah urutan. Tombol ↻ memutar halaman, ✕ menandai halaman untuk dihapus (klik lagi untuk membatalkan).</div>
+  accept:"pdf",multiple:false,pageGrid:true,organize:true,action:"Simpan perubahan",
+  opts:()=>`<div class="help">Seret halaman untuk mengubah urutan. Tombol ↻ memutar halaman, ✕ menandai halaman untuk dihapus (klik lagi untuk membatalkan). Klik gambar halaman untuk memperbesar.</div>
    <div class="row" style="margin:14px 0"><button type="button" class="go" style="background:#555;font-size:14px;padding:9px" id="rotAll">Putar semua ↻</button></div>`,
-  setup(){$("#rotAll").onclick=()=>{pages.forEach(p=>p.rot=(p.rot+90)%360);renderOrganize(false);};},
+  setup(){$("#rotAll").onclick=()=>{pages.forEach(p=>p.rot=(p.rot+90)%360);renderPageGrid();};},
   async run(){
     const keep=pages.filter(p=>!p.deleted);
     if(!keep.length) throw new Error("Semua halaman ditandai hapus. Sisakan minimal satu halaman.");
@@ -364,10 +458,11 @@ const TOOLS=[
     return {name:`${baseName(items[0].file.name)}_diatur.pdf`,blob:pdfBlob(await out.save())};
   }},
  {id:"remove",name:"Hapus Halaman",desc:"Buang halaman yang tidak diperlukan dari PDF.",
-  accept:"pdf",multiple:false,action:"Hapus halaman",
+  accept:"pdf",multiple:false,pageGrid:true,selInput:"#o_del",selDeletes:true,action:"Hapus halaman",
   opts:()=>`<div class="field"><label class="l">Halaman yang dihapus</label><input type="text" id="o_del" placeholder="contoh: 2, 5-7">
-   <div class="help" id="pcount"></div></div>`,
-  async setupAfterLoad(){const d=await loadPdfLib(items[0].bytes);$("#pcount").textContent=`Dokumen ini punya ${d.getPageCount()} halaman.`;},
+   <div class="help">Klik halaman di sebelah kiri untuk menandainya, atau ketik nomornya.</div><div class="help" id="pcount"></div></div>`,
+  selMode:()=>"pick",
+  afterPages(n){$("#pcount").textContent=`Dokumen ini punya ${n} halaman.`;},
   async run(){
     const src=await loadPdfLib(items[0].bytes);const n=src.getPageCount();
     const del=new Set(rangesToIdx(parseRanges($("#o_del").value,n)));
@@ -397,7 +492,7 @@ const TOOLS=[
     <label><input type="radio" name="lvl" value="low"> <span><b>Ringan</b><br><small>Kualitas tinggi, pengecilan sedikit</small></span></label>
     <label><input type="radio" name="lvl" value="mid" checked> <span><b>Sedang</b><br><small>Seimbang (disarankan)</small></span></label>
     <label><input type="radio" name="lvl" value="high"> <span><b>Kuat</b><br><small>File paling kecil, kualitas turun</small></span></label></div>
-    <div class="note">Halaman diubah menjadi gambar, jadi teks di hasilnya tidak bisa dipilih atau dicari lagi. Paling efektif untuk hasil scan. Kalau hasilnya justru lebih besar, file asli yang dipakai.</div>`,
+    <div class="note">Halaman diubah menjadi gambar, jadi teks di hasilnya tidak bisa dipilih atau dicari lagi. Paling efektif untuk hasil scan. Kalau hasilnya justru lebih besar, file asli yang dipakai. Periksa ketajamannya di pratinjau hasil sebelum mengunduh.</div>`,
   async run(){
     const L={low:[2,.75],mid:[1.5,.6],high:[1.1,.42]}[document.querySelector('input[name=lvl]:checked').value];
     const res=[];let before=0,after=0;
@@ -463,39 +558,27 @@ const TOOLS=[
   }},
  {id:"watermark",name:"Watermark",desc:"Tambahkan teks watermark seperti RAHASIA atau DRAFT ke setiap halaman.",
   accept:"pdf",multiple:true,action:"Tambah watermark",
-  opts:()=>`<div class="field"><label class="l">Teks</label><input type="text" id="o_wt" value="RAHASIA"></div>
+  opts:()=>PV_HTML+`<div class="field"><label class="l">Teks</label><input type="text" id="o_wt" value="RAHASIA"></div>
    <div class="row"><div class="field"><label class="l">Ukuran</label><input type="number" id="o_ws" value="60" min="8" max="300"></div>
    <div class="field"><label class="l">Warna</label><input type="color" id="o_wc" value="#d9342b" style="width:100%;height:40px;border:1px solid var(--line);border-radius:9px;background:#fff"></div></div>
    <div class="field"><label class="l">Transparansi: <span id="o_wov">30%</span></label><input type="range" id="o_wo" min="5" max="100" value="30" oninput="o_wov.textContent=this.value+'%'"></div>
    <div class="field"><label class="l">Kemiringan</label><select id="o_wa"><option value="45" selected>Diagonal (45°)</option><option value="0">Mendatar</option><option value="-45">Diagonal terbalik</option></select></div>
    <div class="field"><label class="l">Posisi</label><select id="o_wp"><option value="center">Tengah</option><option value="tile">Ulang memenuhi halaman</option></select></div>`,
+  livePreview:true,
+  async preview(d){const o=readWm();const font=await d.embedFont(PL.StandardFonts.HelveticaBold);drawWatermark(d.getPage(0),o,font);},
   async run(){
-    const text=$("#o_wt").value.trim();if(!text) throw new Error("Isi teks watermark.");
-    const size=+$("#o_ws").value||60,color=hexToRgb($("#o_wc").value),op=+$("#o_wo").value/100,ang=+$("#o_wa").value,tile=$("#o_wp").value==="tile";
-    const res=[];
+    const o=readWm();const res=[];
     for(let f=0;f<items.length;f++){
       progress(f/items.length,`Memproses ${items[f].file.name}…`);
       const d=await loadPdfLib(items[f].bytes);const font=await d.embedFont(PL.StandardFonts.HelveticaBold);
-      const tw=font.widthOfTextAtSize(text,size),th=size*0.7;const t=ang*Math.PI/180;
-      for(const p of d.getPages()){
-        const {vw,vh,r}=visualBox(p);
-        const centers=[];
-        if(tile){const sx=tw*Math.abs(Math.cos(t))+size*2.2,sy=tw*Math.abs(Math.sin(t))+size*2.2;
-          for(let y=sy/2;y<vh+sy/2;y+=sy)for(let x=sx/2;x<vw+sx/2;x+=sx)centers.push([x,y]);}
-        else centers.push([vw/2,vh/2]);
-        for(const[cx,cy]of centers){
-          const vx=cx-(tw/2)*Math.cos(t)+(th/2)*Math.sin(t),vy=cy-(tw/2)*Math.sin(t)-(th/2)*Math.cos(t);
-          const u=toUser(p,vx,vy);
-          p.drawText(text,{x:u.x,y:u.y,size,font,color,opacity:op,rotate:PL.degrees(ang+r)});
-        }
-      }
+      for(const p of d.getPages()) drawWatermark(p,o,font);
       res.push({name:`${baseName(items[f].file.name)}_watermark.pdf`,blob:pdfBlob(await d.save())});
     }
     return packResults(res,"pdf_watermark.zip");
   }},
  {id:"numbers",name:"Nomor Halaman",desc:"Tambahkan nomor halaman dengan posisi dan format pilihan Anda.",
   accept:"pdf",multiple:true,action:"Tambah nomor halaman",
-  opts:()=>`<div class="field"><label class="l">Posisi</label><select id="o_np">
+  opts:()=>PV_HTML+`<div class="field"><label class="l">Posisi</label><select id="o_np">
      <option value="bc" selected>Bawah tengah</option><option value="br">Bawah kanan</option><option value="bl">Bawah kiri</option>
      <option value="tc">Atas tengah</option><option value="tr">Atas kanan</option><option value="tl">Atas kiri</option></select></div>
    <div class="field"><label class="l">Format</label><select id="o_nf">
@@ -503,22 +586,15 @@ const TOOLS=[
    <div class="row"><div class="field"><label class="l">Mulai dari</label><input type="number" id="o_ns" value="1"></div>
    <div class="field"><label class="l">Ukuran</label><input type="number" id="o_nz" value="11" min="6" max="48"></div></div>
    <div class="field"><label style="display:flex;gap:8px;font-size:14px"><input type="checkbox" id="o_nskip"> Lewati halaman pertama (sampul)</label></div>`,
+  livePreview:true,
+  async preview(d,idx,count){const o=readNum();const txt=numberText(idx,count,o);if(!txt)return "Halaman ini dilewati (sampul), jadi tidak diberi nomor.";const font=await d.embedFont(PL.StandardFonts.Helvetica);drawNumber(d.getPage(0),txt,o,font);},
   async run(){
-    const pos=$("#o_np").value,fmt=$("#o_nf").value,start=+$("#o_ns").value||1,size=+$("#o_nz").value||11,skip=$("#o_nskip").checked;
-    const res=[];
+    const o=readNum();const res=[];
     for(let f=0;f<items.length;f++){
       progress(f/items.length,`Memproses ${items[f].file.name}…`);
       const d=await loadPdfLib(items[f].bytes);const font=await d.embedFont(PL.StandardFonts.Helvetica);
-      const ps=d.getPages();const total=ps.length-(skip?1:0)+start-1;
-      ps.forEach((p,i)=>{
-        if(skip&&i===0) return;
-        const n=i-(skip?1:0)+start;const txt=fmt.replace("{n}",n).replace("{t}",total);
-        const {vw,vh,r}=visualBox(p);const m=Math.max(24,Math.min(vw,vh)*0.045);const w=font.widthOfTextAtSize(txt,size);
-        const vx=pos[1]==="c"?(vw-w)/2:pos[1]==="r"?vw-m-w:m;
-        const vy=pos[0]==="b"?m*0.8:vh-m*0.8-size*0.7;
-        const u=toUser(p,vx,vy);
-        p.drawText(txt,{x:u.x,y:u.y,size,font,color:PL.rgb(.15,.15,.15),rotate:PL.degrees(r)});
-      });
+      const ps=d.getPages();
+      ps.forEach((p,i)=>{const txt=numberText(i,ps.length,o);if(txt)drawNumber(p,txt,o,font);});
       res.push({name:`${baseName(items[f].file.name)}_bernomor.pdf`,blob:pdfBlob(await d.save())});
     }
     return packResults(res,"pdf_bernomor.zip");
@@ -535,7 +611,7 @@ const TOOLS=[
     for(let f=0;f<items.length;f++){
       progress(f/items.length,`Mengunci ${items[f].file.name}…`);
       const d=await loadPdfLib(items[f].bytes);d.encrypt({userPassword:p1,ownerPassword:p1});
-      res.push({name:`${baseName(items[f].file.name)}_terkunci.pdf`,blob:pdfBlob(await d.save())});
+      res.push({name:`${baseName(items[f].file.name)}_terkunci.pdf`,blob:pdfBlob(await d.save()),password:p1});
     }
     return packResults(res,"pdf_terkunci.zip");
   }},
@@ -564,6 +640,55 @@ async function embedImage(doc,it){
   const img=await doc.embedJpg(b);return{img,w:img.width,h:img.height};
 }
 
+/* ---------------- Full-screen viewer ---------------- */
+// openViewer({bytes, password, name, start, order, rots})  for a PDF
+// openViewer({images:[{blob,name}], start})                 for images
+const V={o:null,doc:null,n:0,i:0,rt:0};
+async function openViewer(o){
+  closeViewer();
+  V.o=o;$("#viewer").classList.remove("hidden");document.body.style.overflow="hidden";
+  $("#vName").textContent=o.name||"";$("#vPage").textContent="";
+  $("#vCanvas").innerHTML='<div class="vload">Memuat…</div>';
+  try{
+    if(o.bytes){
+      const doc=await loadPdfJs(o.bytes,o.password);
+      if(V.o!==o){doc.destroy();return;}
+      V.doc=doc;V.order=o.order||[...Array(doc.numPages).keys()];V.n=V.order.length;
+    }else{V.doc=null;V.n=o.images.length;}
+    V.i=Math.min(Math.max(o.start||0,0),V.n-1);
+    renderViewer();
+  }catch(e){$("#vCanvas").innerHTML=`<div class="vload">${e.message}</div>`;}
+}
+function closeViewer(){
+  $("#viewer").classList.add("hidden");document.body.style.overflow="";
+  if(V.doc){V.doc.destroy();V.doc=null;}V.o=null;V.rt++;
+}
+function stepViewer(d){if(!V.o)return;const j=V.i+d;if(j<0||j>=V.n)return;V.i=j;renderViewer();}
+async function renderViewer(){
+  const t=++V.rt;const o=V.o;
+  $("#vPage").textContent=V.n>1?`Halaman ${V.i+1} / ${V.n}`:"";
+  $("#vPrev").disabled=V.i<=0;$("#vNext").disabled=V.i>=V.n-1;
+  const box=$("#vCanvas");
+  try{
+    if(V.doc){
+      const idx=V.order[V.i];const page=await V.doc.getPage(idx+1);
+      const rot=(page.rotate+((o.rots&&o.rots[idx])||0))%360;
+      const vp1=page.getViewport({scale:1,rotation:rot});
+      const s=Math.max(.05,Math.min(box.clientWidth/vp1.width,box.clientHeight/vp1.height));
+      const dpr=Math.min(window.devicePixelRatio||1,2);
+      const vp=page.getViewport({scale:s*dpr,rotation:rot});
+      const c=document.createElement("canvas");c.width=Math.floor(vp.width);c.height=Math.floor(vp.height);
+      c.style.width=Math.floor(vp.width/dpr)+"px";c.style.height=Math.floor(vp.height/dpr)+"px";
+      const ctx=c.getContext("2d");ctx.fillStyle="#fff";ctx.fillRect(0,0,c.width,c.height);
+      await page.render({canvasContext:ctx,viewport:vp}).promise;
+      if(t!==V.rt)return;box.replaceChildren(c);
+    }else{
+      const it=o.images[V.i];const im=await loadImage(it.blob);
+      if(t!==V.rt)return;$("#vName").textContent=it.name||"";box.replaceChildren(im);
+    }
+  }catch(e){if(t===V.rt)box.innerHTML=`<div class="vload">Halaman tidak bisa ditampilkan.</div>`;}
+}
+
 /* ---------------- UI ---------------- */
 function buildGrid(){
   const g=$("#grid");
@@ -573,16 +698,19 @@ function buildGrid(){
       el("h3",{},t.name),el("p",{},t.desc)));
   }
 }
-function showHome(){current=null;items=[];pages=[];$("#home").classList.remove("hidden");$("#tool").classList.add("hidden");if(location.hash)history.replaceState(null,"",location.pathname);window.scrollTo(0,0);}
+function showHome(){closeViewer();current=null;items=[];pages=[];gridToken++;$("#home").classList.remove("hidden");$("#tool").classList.add("hidden");if(location.hash)history.replaceState(null,"",location.pathname);window.scrollTo(0,0);}
 function openTool(id){
-  current=TOOLS.find(t=>t.id===id);items=[];pages=[];
+  closeViewer();
+  current=TOOLS.find(t=>t.id===id);items=[];pages=[];pageThumbs=[];gridToken++;LP.src=null;
   $("#home").classList.add("hidden");$("#tool").classList.remove("hidden");
   $("#tTitle").textContent=current.name;$("#tDesc").textContent=current.desc;
   $("#dropHint").textContent=`atau seret ${current.accept==="pdf"?(current.multiple?"file PDF":"satu file PDF"):"gambar"} ke sini`;
-  $("#dropArea").querySelector(".big").textContent=current.accept==="pdf"?(current.multiple?"Pilih file PDF":"Pilih file PDF"):"Pilih gambar";
+  $("#dropArea").querySelector(".big").textContent=current.accept==="pdf"?"Pilih file PDF":"Pilih gambar";
   $("#picker").accept=current.accept==="pdf"?"application/pdf,.pdf":"image/*";
   $("#picker").multiple=!!current.multiple;
   $("#opts").innerHTML=current.opts();current.setup&&current.setup();
+  if(current.selInput) $(current.selInput).addEventListener("input",()=>{textToSel();renderPageGrid();});
+  if(current.livePreview) wireLivePreview();
   $("#go").textContent=current.action;
   showStage("drop");history.replaceState(null,"","#"+id);window.scrollTo(0,0);
 }
@@ -602,75 +730,164 @@ async function addFiles(list){
   if(!current.multiple){items=[];}
   for(const f of (current.multiple?ok:ok.slice(0,1))) items.push({id:++uid,file:f,bytes:new Uint8Array(await f.arrayBuffer())});
   showStage("work");
-  if(current.organize) await initOrganize(); else renderFiles();
-  if(current.setupAfterLoad){try{await current.setupAfterLoad();}catch(e){setStatus(e.message,true);}}
+  await filesChanged();
+}
+async function filesChanged(){
+  if(!items.length){showStage("drop");return;}
+  if(current.pageGrid) await initPageGrid(); else renderFiles();
+  if(current.livePreview) startLivePreview();
 }
 
+/* file cards (multi-file tools) */
 function renderFiles(){
   const box=$("#files");box.innerHTML="";
   items.forEach((it,i)=>{
-    const thumb=el("div",{class:"thumb"},"…");
+    if(!it.thumbBox){
+      it.thumbBox=el("div",{class:"thumb",title:"Klik untuk melihat"},"…");
+      it.thumbBox.addEventListener("click",()=>viewItem(it));
+      makeThumb(it);
+    }
     const card=el("div",{class:"fcard",draggable:current.reorder?"true":"false"},
-      el("button",{class:"x",type:"button",title:"Hapus",onclick:()=>{items.splice(i,1);items.length?renderFiles():showStage("drop");}},"×"),
-      thumb,el("div",{class:"name"},it.file.name),el("div",{class:"meta",id:"meta"+it.id},fmtSize(it.file.size)));
+      el("button",{class:"x",type:"button",title:"Hapus",onclick:()=>{items.splice(i,1);filesChanged();}},"×"),
+      el("button",{class:"zoom",type:"button",title:"Perbesar",html:ZOOM_SVG,onclick:()=>viewItem(it)}),
+      it.thumbBox,el("div",{class:"name"},it.file.name),el("div",{class:"meta",id:"meta"+it.id},metaText(it)));
     if(current.reorder) dragify(card,i,items,renderFiles);
     box.append(card);
-    makeThumb(it,thumb);
   });
   if(current.multiple) box.append(el("button",{class:"addmore",type:"button",onclick:()=>$("#picker").click()},"+ Tambah file"));
 }
-async function makeThumb(it,box){
+const metaText=it=>fmtSize(it.file.size)+(it.pageCount?` · ${it.pageCount} hal.`:"");
+async function makeThumb(it){
+  const box=it.thumbBox;
   try{
-    if(isImg(it.file)){const im=await loadImage(it.file);box.innerHTML="";box.append(im);return;}
-    const doc=await loadPdfJs(it.bytes);
-    const m=document.getElementById("meta"+it.id);if(m)m.textContent=`${fmtSize(it.file.size)} · ${doc.numPages} hal.`;
+    if(isImg(it.file)){const im=await loadImage(it.file);box.replaceChildren(im);return;}
+    const doc=await loadPdfJs(it.bytes);it.pageCount=doc.numPages;
+    const m=document.getElementById("meta"+it.id);if(m)m.textContent=metaText(it);
     const p=await doc.getPage(1);const vp=p.getViewport({scale:1});
-    const r=await renderPage(doc,1,Math.min(2,260/vp.height));box.innerHTML="";box.append(r.canvas);doc.destroy();
-  }catch(e){box.innerHTML=`<span style="font-size:12px;color:var(--muted);padding:8px;text-align:center">${/password/i.test(e.message)?"🔒 Terkunci":"Pratinjau tidak tersedia"}</span>`;}
+    const r=await renderPage(doc,1,Math.min(2,260/vp.height));box.replaceChildren(r.canvas);doc.destroy();
+  }catch(e){it.locked=/password/i.test(e.message);box.innerHTML=`<span style="font-size:12px;color:var(--muted);padding:8px;text-align:center">${it.locked?"🔒 Terkunci":"Pratinjau tidak tersedia"}</span>`;}
+}
+function viewItem(it){
+  if(isImg(it.file)){const imgs=items.map(x=>({blob:x.file,name:x.file.name}));openViewer({images:imgs,start:items.indexOf(it)});return;}
+  if(it.locked){setStatus("File ini dikunci password, jadi tidak bisa dipratinjau.",true);return;}
+  openViewer({bytes:it.bytes,name:it.file.name});
 }
 
 let dragFrom=null;
 function dragify(card,i,arr,rerender){
   card.addEventListener("dragstart",e=>{dragFrom=i;card.classList.add("dragging");e.dataTransfer.effectAllowed="move";e.dataTransfer.setData("text/plain","x");});
-  card.addEventListener("dragend",()=>{card.classList.remove("dragging");document.querySelectorAll(".dropbefore").forEach(x=>x.classList.remove("dropbefore"));});
+  card.addEventListener("dragend",()=>{card.classList.remove("dragging");dragFrom=null;document.querySelectorAll(".dropbefore").forEach(x=>x.classList.remove("dropbefore"));});
   card.addEventListener("dragover",e=>{if(dragFrom===null)return;e.preventDefault();card.classList.add("dropbefore");});
   card.addEventListener("dragleave",()=>card.classList.remove("dropbefore"));
   card.addEventListener("drop",e=>{e.preventDefault();e.stopPropagation();if(dragFrom===null||dragFrom===i)return;
     const [m]=arr.splice(dragFrom,1);arr.splice(dragFrom<i?i-1:i,0,m);dragFrom=null;rerender();});
 }
 
-/* organize */
-let orgThumbs=[];
-async function initOrganize(){
-  const box=$("#files");box.innerHTML="Memuat halaman…";
+/* page grid (organize, split, remove) */
+async function initPageGrid(){
+  const box=$("#files");box.innerHTML="Memuat halaman…";const token=++gridToken;
+  let doc;
+  try{doc=await loadPdfJs(items[0].bytes);}catch(e){box.innerHTML="";setStatus(e.message,true);return;}
+  if(token!==gridToken){doc.destroy();return;}
+  pages=[...Array(doc.numPages).keys()].map(i=>({index:i,rot:0,deleted:false,sel:false}));
+  pageThumbs=pages.map(()=>document.createElement("canvas"));
+  if(current.afterPages) current.afterPages(doc.numPages);
+  if(current.selInput) textToSel();
+  renderPageGrid();
   try{
-    const doc=await loadPdfJs(items[0].bytes);
-    pages=[...Array(doc.numPages).keys()].map(i=>({index:i,rot:0,deleted:false}));
-    orgThumbs=pages.map(()=>{const c=document.createElement("canvas");return c;});
-    renderOrganize(true);
     for(let i=0;i<doc.numPages;i++){
-      if(!current||!current.organize) break;
+      if(token!==gridToken) break;
       const p=await doc.getPage(i+1);const vp=p.getViewport({scale:1});
-      await renderPage(doc,i+1,Math.min(1.5,240/Math.max(vp.width,vp.height)),orgThumbs[i]);
+      await renderPage(doc,i+1,Math.min(1.5,240/Math.max(vp.width,vp.height)),pageThumbs[i]);
     }
-    doc.destroy();
-  }catch(e){box.innerHTML="";setStatus(e.message,true);}
+  }finally{doc.destroy();}
 }
-function renderOrganize(){
+function viewPage(i){
+  const o={bytes:items[0].bytes,name:items[0].file.name,start:i};
+  if(current.organize){o.order=pages.map(p=>p.index);o.rots={};pages.forEach(p=>o.rots[p.index]=p.rot);}
+  openViewer(o);
+}
+function renderPageGrid(){
+  if(!pages.length) return;
   const box=$("#files");box.innerHTML="";
+  const mode=current.organize?"organize":current.selMode();
   pages.forEach((pg,i)=>{
-    const c=orgThumbs[pg.index];c.style.transform=`rotate(${pg.rot}deg)`;const sw=pg.rot%180!==0;c.style.maxWidth=sw?"168px":"";c.style.maxHeight=sw?"126px":"";
-    const card=el("div",{class:"fcard"+(pg.deleted?" deleted":""),draggable:"true"},
-      el("div",{class:"thumb"},c),
-      el("div",{class:"pn"},`Halaman ${pg.index+1}`),
-      el("div",{class:"tools"},
-        el("button",{type:"button",title:"Putar",onclick:()=>{pg.rot=(pg.rot+90)%360;renderOrganize();}},"↻"),
-        el("button",{type:"button",title:pg.deleted?"Batal hapus":"Hapus",onclick:()=>{pg.deleted=!pg.deleted;renderOrganize();}},pg.deleted?"↺":"✕")));
-    dragify(card,i,pages,renderOrganize);
+    const c=pageThumbs[pg.index];const sw=pg.rot%180!==0;
+    c.style.transform=pg.rot?`rotate(${pg.rot}deg)`:"";c.style.maxWidth=sw?"168px":"";c.style.maxHeight=sw?"126px":"";
+    const thumb=el("div",{class:"thumb"},c);
+    const zoom=el("button",{class:"zoom",type:"button",title:"Perbesar",html:ZOOM_SVG,onclick:e=>{e.stopPropagation();viewPage(i);}});
+    let card;
+    if(mode==="organize"){
+      thumb.addEventListener("click",()=>viewPage(i));
+      card=el("div",{class:"fcard"+(pg.deleted?" deleted":""),draggable:"true"},zoom,thumb,
+        el("div",{class:"pn"},`Halaman ${pg.index+1}`),
+        el("div",{class:"tools"},
+          el("button",{type:"button",title:"Putar",onclick:()=>{pg.rot=(pg.rot+90)%360;renderPageGrid();}},"↻"),
+          el("button",{type:"button",title:pg.deleted?"Batal hapus":"Hapus",onclick:()=>{pg.deleted=!pg.deleted;renderPageGrid();}},pg.deleted?"↺":"✕")));
+      dragify(card,i,pages,renderPageGrid);
+    }else{
+      const on=mode!=="off"&&pg.sel;
+      const cls="fcard"+(mode==="pick"?" pick":"")+(on?(current.selDeletes?" deleted":" sel"):"");
+      card=el("div",{class:cls},zoom,thumb,el("div",{class:"pn"},`Halaman ${pg.index+1}`));
+      if(on) card.append(el("div",{class:"check",style:current.selDeletes?"background:#333":""},current.selDeletes?"✕":"✓"));
+      if(mode==="pick") card.addEventListener("click",()=>{pg.sel=!pg.sel;selToText();renderPageGrid();});
+      else thumb.addEventListener("click",()=>viewPage(i));
+    }
     box.append(card);
   });
 }
+function selToText(){
+  const idx=pages.filter(p=>p.sel).map(p=>p.index+1);const parts=[];
+  for(let k=0;k<idx.length;){let j=k;while(j+1<idx.length&&idx[j+1]===idx[j]+1)j++;parts.push(j>k?`${idx[k]}-${idx[j]}`:`${idx[k]}`);k=j+1;}
+  $(current.selInput).value=parts.join(", ");
+}
+function textToSel(){
+  if(!pages.length) return;
+  let set=new Set();
+  try{set=new Set(rangesToIdx(parseRanges($(current.selInput).value,pages.length)));}catch(e){}
+  pages.forEach(p=>p.sel=set.has(p.index));
+}
 
+/* live preview (watermark, page numbers) */
+const LP={src:null,page:0,n:0,timer:null,token:0,bytes:null};
+function wireLivePreview(){
+  const sched=()=>{clearTimeout(LP.timer);LP.timer=setTimeout(renderLivePreview,180);};
+  $("#opts").addEventListener("input",sched);$("#opts").addEventListener("change",sched);
+  $("#pvPrev").onclick=()=>{if(LP.page>0){LP.page--;renderLivePreview();}};
+  $("#pvNext").onclick=()=>{if(LP.page<LP.n-1){LP.page++;renderLivePreview();}};
+  $("#pv").onclick=()=>{if(LP.bytes)openViewer({bytes:LP.bytes,name:`Pratinjau · ${items[0].file.name} · halaman ${LP.page+1}`});};
+}
+async function startLivePreview(){
+  $("#pvWrap").classList.remove("hidden");
+  const it=items[0];
+  if(LP.id===it.id&&LP.src){renderLivePreview();return;}
+  LP.src=null;LP.id=it.id;LP.page=0;LP.bytes=null;
+  try{LP.src=await loadPdfLib(it.bytes);LP.n=LP.src.getPageCount();}
+  catch(e){$("#pv").innerHTML=`<div class="pvmsg">${e.message}</div>`;$("#pvInfo").textContent="";return;}
+  renderLivePreview();
+}
+async function renderLivePreview(){
+  if(!LP.src||!current||!current.livePreview) return;
+  const t=++LP.token;
+  $("#pvInfo").textContent=`${items[0].file.name.length>22?items[0].file.name.slice(0,20)+"…":items[0].file.name} · hal. ${LP.page+1}/${LP.n}`;
+  $("#pvPrev").disabled=LP.page<=0;$("#pvNext").disabled=LP.page>=LP.n-1;
+  try{
+    const d=await PL.PDFDocument.create();const [p]=await d.copyPages(LP.src,[LP.page]);d.addPage(p);
+    const msg=await current.preview(d,LP.page,LP.n);
+    const bytes=await d.save();if(t!==LP.token)return;
+    const doc=await loadPdfJs(bytes);const pg=await doc.getPage(1);const vp=pg.getViewport({scale:1});
+    const dpr=Math.min(window.devicePixelRatio||1,2);
+    const r=await renderPage(doc,1,Math.min(2.5,(280*dpr)/vp.width,(360*dpr)/vp.height));doc.destroy();
+    if(t!==LP.token)return;
+    r.canvas.style.width=Math.round(r.canvas.width/dpr)+"px";
+    LP.bytes=bytes;
+    const kids=[r.canvas];if(msg)kids.push(el("div",{class:"pvmsg"},msg));
+    $("#pv").replaceChildren(...kids);
+  }catch(e){if(t===LP.token)$("#pv").innerHTML=`<div class="pvmsg">${e.message}</div>`;}
+}
+
+/* run + result preview */
+let resToken=0;
 async function runTool(){
   if(current.min&&items.length<current.min){setStatus(`Tambahkan minimal ${current.min} file.`,true);return;}
   const btn=$("#go");btn.disabled=true;setStatus("Memproses…");progress(0);
@@ -681,11 +898,60 @@ async function runTool(){
     if(lastUrl)URL.revokeObjectURL(lastUrl);
     lastUrl=URL.createObjectURL(r.blob);
     const a=$("#dl");a.href=lastUrl;a.download=r.name;
-    $("#resultInfo").textContent=r.info||`${r.name} · ${fmtSize(r.blob.size)}`;
-    showStage("result");
-    a.click();
+    a.textContent=/\.zip$/i.test(r.name)?"Unduh hasil (ZIP)":"Unduh hasil";
+    $("#resultInfo").textContent=(r.info?r.info+" · ":"")+`${r.name} · ${fmtSize(r.blob.size)}. Periksa pratinjau di bawah, lalu unduh.`;
+    showStage("result");window.scrollTo(0,0);
+    renderResult(r.entries||[r]);
   }catch(e){console.error(e);setStatus(e.message||String(e),true);$("#bar").style.display="none";}
   finally{btn.disabled=false;}
+}
+async function renderResult(entries){
+  const t=++resToken;const grid=$("#rgrid");grid.innerHTML="";
+  const MAX=40;
+  const pdfName=n=>/\.pdf$/i.test(n);
+  if(entries.length===1&&pdfName(entries[0].name)){
+    // one PDF: show its pages
+    const e=entries[0];const bytes=new Uint8Array(await e.blob.arrayBuffer());
+    let doc;try{doc=await loadPdfJs(bytes,e.password);}catch(err){grid.innerHTML=`<div class="more">Pratinjau tidak tersedia.</div>`;return;}
+    const n=doc.numPages;
+    const cards=[];
+    for(let i=0;i<Math.min(n,MAX);i++){
+      const th=el("div",{class:"thumb"},"…");
+      const card=el("div",{class:"fcard view",title:"Klik untuk memperbesar",onclick:()=>openViewer({bytes,password:e.password,name:e.name,start:i})},th,el("div",{class:"pn"},`Halaman ${i+1}`));
+      grid.append(card);cards.push(th);
+    }
+    if(n>MAX) grid.append(el("button",{class:"btn2 more",type:"button",onclick:()=>openViewer({bytes,password:e.password,name:e.name,start:MAX})},`+${n-MAX} halaman lagi (lihat)`));
+    try{
+      for(let i=0;i<cards.length;i++){
+        if(t!==resToken) break;
+        const p=await doc.getPage(i+1);const vp=p.getViewport({scale:1});
+        const r=await renderPage(doc,i+1,Math.min(1.5,240/Math.max(vp.width,vp.height)));cards[i].replaceChildren(r.canvas);
+      }
+    }finally{doc.destroy();}
+    return;
+  }
+  // several files (ZIP) or images: one card per file
+  const imgs=entries.filter(e=>!pdfName(e.name)).map(e=>({blob:e.blob,name:e.name}));
+  const jobs=[];
+  entries.slice(0,MAX).forEach(e=>{
+    const th=el("div",{class:"thumb"},"…");const meta=el("div",{class:"meta"},fmtSize(e.blob.size));
+    let open;
+    if(pdfName(e.name)) open=async()=>openViewer({bytes:new Uint8Array(await e.blob.arrayBuffer()),password:e.password,name:e.name});
+    else open=()=>openViewer({images:imgs,start:imgs.findIndex(x=>x.blob===e.blob)});
+    grid.append(el("div",{class:"fcard view",title:"Klik untuk memperbesar",onclick:open},th,el("div",{class:"name"},e.name),meta));
+    jobs.push({e,th,meta});
+  });
+  if(entries.length>MAX) grid.append(el("div",{class:"more"},`+${entries.length-MAX} file lainnya ada di dalam ZIP`));
+  for(const {e,th,meta} of jobs){
+    if(t!==resToken) break;
+    try{
+      if(!pdfName(e.name)){const im=await loadImage(e.blob);th.replaceChildren(im);continue;}
+      const doc=await loadPdfJs(new Uint8Array(await e.blob.arrayBuffer()),e.password);
+      meta.textContent=`${fmtSize(e.blob.size)} · ${doc.numPages} hal.`;
+      const p=await doc.getPage(1);const vp=p.getViewport({scale:1});
+      const r=await renderPage(doc,1,Math.min(1.5,240/Math.max(vp.width,vp.height)));th.replaceChildren(r.canvas);doc.destroy();
+    }catch(err){th.innerHTML='<span style="font-size:12px;color:var(--muted)">Pratinjau tidak tersedia</span>';}
+  }
 }
 
 /* ---------------- wiring ---------------- */
@@ -693,7 +959,12 @@ function wire(){
   buildGrid();
   $("#logo").onclick=showHome;$("#back").onclick=showHome;
   $("#again").onclick=()=>openTool(current.id);
+  $("#edit").onclick=()=>{resToken++;showStage("work");};
   $("#go").onclick=runTool;
+  $("#vClose").onclick=closeViewer;$("#vPrev").onclick=()=>stepViewer(-1);$("#vNext").onclick=()=>stepViewer(1);
+  $("#vBody").addEventListener("click",e=>{if(e.target.id==="vBody"||e.target.id==="vCanvas")closeViewer();});
+  document.addEventListener("keydown",e=>{if(!V.o)return;if(e.key==="Escape")closeViewer();else if(e.key==="ArrowLeft")stepViewer(-1);else if(e.key==="ArrowRight")stepViewer(1);});
+  window.addEventListener("resize",()=>{if(V.o&&V.n)renderViewer();});
   const drop=$("#dropArea"),picker=$("#picker");
   drop.onclick=()=>picker.click();
   picker.onchange=()=>{if(picker.files.length)addFiles(picker.files);picker.value="";};
