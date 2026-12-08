@@ -1,0 +1,15 @@
+{
+  "name": "pdf-lokal",
+  "version": "1.0.0",
+  "description": "Alat PDF offline dalam satu file HTML: gabung, pisah, kompres, konversi, watermark, nomor halaman, kunci & buka kunci PDF.",
+  "private": true,
+  "scripts": {
+    "build": "node build.js",
+    "samples": "node test/make-samples.js",
+    "test": "node test/make-samples.js && python3 test/e2e.py"
+  },
+  "dependencies": {
+    "@cantoo/pdf-lib": "^2.11.1",
+    "pdfjs-dist": "3.11.174"
+  }
+}
