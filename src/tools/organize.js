@@ -7,8 +7,8 @@ startTool({id:"organize",name:"Atur Halaman",desc:"Lihat semua halaman, lalu uru
   async run(){
     const keep=pages.filter(p=>!p.deleted);
     if(!keep.length) throw new Error("Semua halaman ditandai hapus. Sisakan minimal satu halaman.");
-    const src=await loadPdfLib(items[0].bytes);const out=await PL.PDFDocument.create();
-    const ps=await out.copyPages(src,keep.map(p=>p.index));
-    ps.forEach((p,i)=>{if(keep[i].rot)p.setRotation(PL.degrees((p.getRotation().angle+keep[i].rot)%360));out.addPage(p);});
-    return {name:`${baseName(items[0].file.name)}_diatur.pdf`,blob:pdfBlob(await out.save())};
+    const d=await loadPdfLib(items[0].bytes);const all=d.getPages();
+    keep.forEach(p=>{if(p.rot)all[p.index].setRotation(PL.degrees((all[p.index].getRotation().angle+p.rot)%360));});
+    reorderPages(d,keep.map(p=>all[p.index]));
+    return {name:`${baseName(items[0].file.name)}_diatur.pdf`,blob:pdfBlob(await d.save())};
   }});

@@ -26,6 +26,25 @@ try:
         page.goto("http://localhost:8765/index.html")
         assert len(page.query_selector_all(".toolcard")) == 20
         print("offline index OK")
+        # an uncached OCR file while offline must fail cleanly, not come back as HTML
+        st = page.evaluate("fetch('ocr/lang-xyz.js').then(r=>r.status+' '+r.headers.get('content-type')).catch(e=>'error')")
+        assert not st.endswith("text/html"), st
+        print("offline missing file ->", st)
+        # update flow: change sw.js -> new worker waits -> toast -> user reloads
+        ctx.set_offline(False)
+        swp = os.path.join(DIST, "sw.js")
+        orig = open(swp).read()
+        open(swp, "w").write(orig + "\n// update test\n")
+        try:
+            page.goto("http://localhost:8765/index.html")
+            page.evaluate("navigator.serviceWorker.getRegistration().then(r=>r.update())")
+            page.wait_for_selector(".toast >> text=Versi baru", timeout=20000)
+            print("update toast shown")
+            with page.expect_navigation(timeout=20000):
+                page.click(".toast >> text=Muat ulang")
+            print("reloaded after user click")
+        finally:
+            open(swp, "w").write(orig)
         b.close()
 finally:
     srv.terminate()

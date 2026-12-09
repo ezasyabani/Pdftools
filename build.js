@@ -109,8 +109,11 @@ const precache = ["./", ...list.filter((f) => !f.startsWith("ocr/"))].sort();
 const hash = crypto.createHash("sha256");
 for (const f of list.sort()) hash.update(f).update(fs.readFileSync(path.join(DIST, f)));
 const version = pkg.version + "-" + hash.digest("hex").slice(0, 10);
+const ocrHash = crypto.createHash("sha256");
+for (const f of list.filter((f) => f.startsWith("ocr/")).sort()) ocrHash.update(f).update(fs.readFileSync(path.join(DIST, f)));
 write("sw.js", fs.readFileSync(r("src/pages/sw.js"), "utf8")
-  .replace("{{VERSION}}", version).replace("{{PRECACHE}}", JSON.stringify(precache)));
+  .replace("{{VERSION}}", version).replace("{{OCRVERSION}}", ocrHash.digest("hex").slice(0, 10))
+  .replace("{{PRECACHE}}", JSON.stringify(precache)));
 
 const size = list.reduce((s, f) => s + fs.statSync(path.join(DIST, f)).size, 0);
 console.log(`Built ${built.length} tools${ocr ? " + OCR pack" : ""} into dist/ (${(size / 1048576).toFixed(1)} MB, cache ${version})`);

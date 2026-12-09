@@ -34,7 +34,7 @@
         <div id="opts"></div>
         <button class="go" id="go"></button>
         <div class="bar" id="bar"><i></i></div>
-        <div class="status" id="status"></div>
+        <div class="status" id="status" role="status" aria-live="polite"></div>
       </div>
     </div>
 
@@ -61,6 +61,7 @@
 <footer>PDF Lokal · file Anda tidak pernah dikirim ke mana pun</footer>
 <input type="file" id="picker" class="hidden" multiple>
 
+<script src="../lib/pwa.js"></script>
 <script src="../lib/pdf-lib.min.js"></script>
 <script src="../lib/pdf.min.js"></script>
 <script src="../lib/pdf-worker.js"></script>

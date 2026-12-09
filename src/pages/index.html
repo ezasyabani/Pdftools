@@ -29,21 +29,20 @@
 {{GROUPS}}
 </main>
 <footer>PDF Lokal v{{VERSION}} · <a href="https://github.com/ezasyabani/Pdftools">kode sumber di GitHub</a> · dibuat dengan pdf-lib, PDF.js, dan Tesseract</footer>
+<script src="lib/pwa.js"></script>
 <script>
 (function(){
   var note=document.getElementById("modeNote");
   if(location.protocol==="file:"){
     note.textContent="Anda memakai versi offline dari folder. Semua alat berjalan tanpa internet.";
     document.getElementById("zipBtn").classList.add("hidden");
-  }else if("serviceWorker" in navigator){
-    navigator.serviceWorker.register("sw.js").then(function(){
-      note.textContent="Setelah dibuka sekali, halaman ini tetap bisa dipakai tanpa internet.";
-    }).catch(function(){});
-    var deferred=null,btn=document.getElementById("installBtn");
-    window.addEventListener("beforeinstallprompt",function(e){e.preventDefault();deferred=e;btn.classList.remove("hidden");});
-    btn.addEventListener("click",function(){if(!deferred)return;deferred.prompt();deferred.userChoice.finally(function(){deferred=null;btn.classList.add("hidden");});});
-    window.addEventListener("appinstalled",function(){btn.classList.add("hidden");});
+    return;
   }
+  document.addEventListener("pdflokal:sw",function(){note.textContent="Setelah dibuka sekali, halaman ini tetap bisa dipakai tanpa internet.";});
+  var deferred=null,btn=document.getElementById("installBtn");
+  window.addEventListener("beforeinstallprompt",function(e){e.preventDefault();deferred=e;btn.classList.remove("hidden");});
+  btn.addEventListener("click",function(){if(!deferred)return;deferred.prompt();deferred.userChoice.finally(function(){deferred=null;btn.classList.add("hidden");});});
+  window.addEventListener("appinstalled",function(){btn.classList.add("hidden");});
 })();
 </script>
 </body>

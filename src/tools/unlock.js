@@ -8,6 +8,8 @@ startTool({id:"unlock",name:"Buka Kunci PDF",desc:"Hapus password dari PDF milik
     let src;
     try{src=await PL.PDFDocument.load(items[0].bytes,{password:pw});}
     catch(e){throw new Error(/password/i.test(e.message)||/encrypt/i.test(e.message)?"Password salah.":"File PDF tidak bisa dibaca.");}
-    const out=await PL.PDFDocument.create();(await out.copyPages(src,src.getPageIndices())).forEach(p=>out.addPage(p));
-    return {name:`${baseName(items[0].file.name)}_terbuka.pdf`,blob:pdfBlob(await out.save())};
+    // Save the same document without encryption (keeps bookmarks, forms, links and metadata).
+    src.context.trailerInfo.Encrypt=undefined;
+    pruneUnreachable(src); // drops the old encryption dictionary and stale cross-reference streams
+    return {name:`${baseName(items[0].file.name)}_terbuka.pdf`,blob:pdfBlob(await src.save())};
   }});

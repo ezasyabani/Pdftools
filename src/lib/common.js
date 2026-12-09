@@ -220,7 +220,7 @@ async function renderViewer(){
 /* ---------------- Tool page ---------------- */
 function startTool(def){
   const go=()=>{try{bootLibs();}catch(e){$("#loading").textContent=e.message;return;}
-    $("#loading").remove();openTool(Object.assign({},def,window.TOOL_META||{}));wire();registerSW();};
+    $("#loading").remove();openTool(Object.assign({},def,window.TOOL_META||{}));wire();};
   if(document.readyState==="loading") document.addEventListener("DOMContentLoaded",go); else go();
 }
 function openTool(def){
@@ -245,13 +245,14 @@ function showStage(s){
   $("#resultArea").classList.toggle("hidden",s!=="result");
   if(s!=="result"){setStatus("");$("#bar").style.display="none";}
 }
+function toast(msg,opts){if(window.showToast)window.showToast(msg,opts);else setStatus(msg,true);}
 function setStatus(msg,err){const s=$("#status");s.textContent=msg;s.classList.toggle("err",!!err);}
 function progress(frac,msg){$("#bar").style.display="block";$("#bar i").style.width=Math.round(frac*100)+"%";if(msg)setStatus(msg);}
 
 async function addFiles(list){
   const accOk=f=>current.accept==="pdf"?isPdf(f):current.accept==="image"?isImg(f):(isPdf(f)||isImg(f));
   const ok=[...list].filter(accOk);
-  if(ok.length<list.length) alert(current.accept==="pdf"?"Sebagian file dilewati karena bukan PDF.":current.accept==="image"?"Sebagian file dilewati karena bukan gambar.":"Sebagian file dilewati karena bukan PDF atau gambar.");
+  if(ok.length<list.length) toast(current.accept==="pdf"?"Sebagian file dilewati karena bukan PDF.":current.accept==="image"?"Sebagian file dilewati karena bukan gambar.":"Sebagian file dilewati karena bukan PDF atau gambar.");
   if(!ok.length) return;
   if(!current.multiple){items=[];}
   for(const f of (current.multiple?ok:ok.slice(0,1))) items.push({id:++uid,file:f,bytes:new Uint8Array(await f.arrayBuffer())});
@@ -274,11 +275,11 @@ function renderFiles(){
       it.thumbBox.addEventListener("click",()=>viewItem(it));
       makeThumb(it);
     }
-    const card=el("div",{class:"fcard",draggable:current.reorder?"true":"false"},
-      el("button",{class:"x",type:"button",title:"Hapus",onclick:()=>{items.splice(i,1);filesChanged();}},"×"),
-      el("button",{class:"zoom",type:"button",title:"Perbesar",html:ZOOM_SVG,onclick:()=>viewItem(it)}),
+    const card=el("div",{class:"fcard"},
+      el("button",{class:"x",type:"button",title:"Hapus file ini","aria-label":"Hapus "+it.file.name,onclick:()=>{items.splice(i,1);filesChanged();}},"×"),
+      el("button",{class:"zoom",type:"button",title:"Perbesar","aria-label":"Lihat "+it.file.name,html:ZOOM_SVG,onclick:()=>viewItem(it)}),
       it.thumbBox,el("div",{class:"name"},it.file.name),el("div",{class:"meta",id:"meta"+it.id},metaText(it)));
-    if(current.reorder) dragify(card,i,items,renderFiles);
+    if(current.reorder&&items.length>1){card.append(el("div",{class:"tools"},...moveBtns(items,i,renderFiles,"file")));sortable(card,i,items,renderFiles);}
     box.append(card);
   });
   if(current.multiple) box.append(el("button",{class:"addmore",type:"button",onclick:()=>$("#picker").click()},"+ Tambah file"));
@@ -300,14 +301,82 @@ function viewItem(it){
   openViewer({bytes:it.bytes,name:it.file.name});
 }
 
-let dragFrom=null;
-function dragify(card,i,arr,rerender){
-  card.addEventListener("dragstart",e=>{dragFrom=i;card.classList.add("dragging");e.dataTransfer.effectAllowed="move";e.dataTransfer.setData("text/plain","x");});
-  card.addEventListener("dragend",()=>{card.classList.remove("dragging");dragFrom=null;document.querySelectorAll(".dropbefore").forEach(x=>x.classList.remove("dropbefore"));});
-  card.addEventListener("dragover",e=>{if(dragFrom===null)return;e.preventDefault();card.classList.add("dropbefore");});
-  card.addEventListener("dragleave",()=>card.classList.remove("dropbefore"));
-  card.addEventListener("drop",e=>{e.preventDefault();e.stopPropagation();if(dragFrom===null||dragFrom===i)return;
-    const [m]=arr.splice(dragFrom,1);arr.splice(dragFrom<i?i-1:i,0,m);dragFrom=null;rerender();});
+/* reorder: mouse = drag; touch/pen = long-press, then drag. Arrow buttons are the keyboard/fallback way. */
+function sortable(card,i,arr,rerender){
+  card.classList.add("sortable");card.dataset.idx=i;
+  card.addEventListener("contextmenu",e=>{if(e.pointerType!=="mouse")e.preventDefault();});
+  card.addEventListener("pointerdown",e=>{
+    if(e.button>0||e.target.closest("button,input,select,textarea,a")) return;
+    const touch=e.pointerType!=="mouse";
+    const st={x:e.clientX,y:e.clientY,id:e.pointerId,on:false,timer:null,target:null,after:false};
+    const begin=()=>{st.on=true;card.classList.add("dragging");if(touch&&navigator.vibrate)navigator.vibrate(15);};
+    const clear=()=>document.querySelectorAll(".dropbefore,.dropafter").forEach(x=>x.classList.remove("dropbefore","dropafter"));
+    const move=ev=>{
+      if(ev.pointerId!==st.id) return;
+      const dx=ev.clientX-st.x,dy=ev.clientY-st.y;
+      if(!st.on){if(!touch&&Math.hypot(dx,dy)>6)begin();else if(touch&&Math.hypot(dx,dy)>10){end();return;}if(!st.on)return;}
+      ev.preventDefault();
+      Object.assign(card.style,{transform:`translate(${dx}px,${dy}px)`,zIndex:5,pointerEvents:"none"});
+      const under=document.elementFromPoint(ev.clientX,ev.clientY);const tc=under&&under.closest(".sortable");
+      clear();st.target=null;
+      if(tc&&tc!==card&&tc.parentNode===card.parentNode){const r=tc.getBoundingClientRect();st.after=ev.clientX>r.left+r.width/2;tc.classList.add(st.after?"dropafter":"dropbefore");st.target=+tc.dataset.idx;}
+    };
+    const block=ev=>{if(st.on)ev.preventDefault();};
+    const end=()=>{
+      clearTimeout(st.timer);
+      window.removeEventListener("pointermove",move);window.removeEventListener("pointerup",end);window.removeEventListener("pointercancel",end);window.removeEventListener("touchmove",block);
+      clear();card.classList.remove("dragging");Object.assign(card.style,{transform:"",zIndex:"",pointerEvents:""});
+      if(st.on){
+        suppressClick();
+        if(st.target!==null){let to=st.target+(st.after?1:0);const [m]=arr.splice(i,1);if(i<to)to--;arr.splice(to,0,m);rerender();}
+      }
+    };
+    if(touch) st.timer=setTimeout(begin,350);
+    window.addEventListener("pointermove",move,{passive:false});window.addEventListener("pointerup",end);window.addEventListener("pointercancel",end);
+    window.addEventListener("touchmove",block,{passive:false});
+  });
+}
+function suppressClick(){const h=e=>{e.stopPropagation();e.preventDefault();};window.addEventListener("click",h,true);setTimeout(()=>window.removeEventListener("click",h,true),60);}
+function moveBtns(arr,i,rerender,label){
+  const mv=d=>{const j=i+d;if(j<0||j>=arr.length)return;[arr[i],arr[j]]=[arr[j],arr[i]];rerender();
+    requestAnimationFrame(()=>{const b=document.querySelector(`.sortable[data-idx="${j}"] .mv${d<0?"l":"r"}`);if(b)b.focus();});};
+  return [el("button",{type:"button",class:"mvl",title:`Pindah ${label} ke kiri`,"aria-label":`Pindah ${label} ke kiri`,onclick:()=>mv(-1)},"◀"),
+          el("button",{type:"button",class:"mvr",title:`Pindah ${label} ke kanan`,"aria-label":`Pindah ${label} ke kanan`,onclick:()=>mv(1)},"▶")];
+}
+
+/* ---- PDF structure helpers ---- */
+// Put pages in a new order (PDFPage objects of this doc) without copying them, so bookmarks,
+// forms, links and metadata survive. Inheritable attributes are pushed down to each page first.
+function reorderPages(doc,list){
+  const N=PL.PDFName.of;const root=doc.catalog.Pages();const rootRef=doc.catalog.get(N("Pages"));
+  for(const p of doc.getPages()) for(const k of ["MediaBox","CropBox","Rotate","Resources"]){
+    if(!p.node.get(N(k))){const v=p.node.getInheritableAttribute(N(k));if(v)p.node.set(N(k),v);}
+  }
+  const keep=new Set(list.map(p=>p.ref));
+  const dropped=doc.getPages().filter(p=>!keep.has(p.ref)).map(p=>p.ref);
+  root.set(N("Kids"),doc.context.obj(list.map(p=>p.ref)));root.set(N("Count"),PL.PDFNumber.of(list.length));
+  for(const p of list) p.node.set(N("Parent"),rootRef);
+  for(const ref of dropped) doc.context.delete(ref); // links/bookmarks to removed pages simply stop working
+  if(doc.pageCache&&doc.pageCache.invalidate) doc.pageCache.invalidate();
+  pruneUnreachable(doc);
+}
+function copyInfo(src,out){ // title, author, subject, keywords
+  try{const t=src.getTitle();if(t)out.setTitle(t);const a=src.getAuthor();if(a)out.setAuthor(a);
+    const s=src.getSubject();if(s)out.setSubject(s);const k=src.getKeywords();if(k)out.setKeywords([k]);}catch(e){}
+}
+// Remove objects nothing points to any more (removed pages, their images, old xref/encryption data).
+function pruneUnreachable(doc){
+  const ctx=doc.context;const seen=new Set();const stack=[];
+  const visit=v=>{
+    if(!v) return;
+    if(v instanceof PL.PDFRef){const k=v.tag||v.toString();if(seen.has(k))return;seen.add(k);stack.push(ctx.lookup(v));return;}
+    if(v instanceof PL.PDFDict){for(const [,x] of v.entries())visit(x);return;}
+    if(v instanceof PL.PDFArray){for(const x of v.asArray())visit(x);return;}
+    if(v.dict instanceof PL.PDFDict) visit(v.dict);
+  };
+  const t=ctx.trailerInfo;[t.Root,t.Info,t.ID].forEach(visit);
+  while(stack.length) visit(stack.pop());
+  for(const [ref] of ctx.enumerateIndirectObjects()) if(!seen.has(ref.tag||ref.toString())) ctx.delete(ref);
 }
 
 /* page grid (organize, split, remove) */
@@ -346,12 +415,13 @@ function renderPageGrid(){
     let card;
     if(mode==="organize"){
       thumb.addEventListener("click",()=>viewPage(i));
-      card=el("div",{class:"fcard"+(pg.deleted?" deleted":""),draggable:"true"},zoom,thumb,
+      const [ml,mr]=moveBtns(pages,i,renderPageGrid,"halaman");
+      card=el("div",{class:"fcard"+(pg.deleted?" deleted":"")},zoom,thumb,
         el("div",{class:"pn"},`Halaman ${pg.index+1}`),
-        el("div",{class:"tools"},
-          el("button",{type:"button",title:"Putar",onclick:()=>{pg.rot=(pg.rot+90)%360;renderPageGrid();}},"↻"),
-          el("button",{type:"button",title:pg.deleted?"Batal hapus":"Hapus",onclick:()=>{pg.deleted=!pg.deleted;renderPageGrid();}},pg.deleted?"↺":"✕")));
-      dragify(card,i,pages,renderPageGrid);
+        el("div",{class:"tools"},ml,
+          el("button",{type:"button",title:"Putar","aria-label":`Putar halaman ${pg.index+1}`,onclick:()=>{pg.rot=(pg.rot+90)%360;renderPageGrid();}},"↻"),
+          el("button",{type:"button",title:pg.deleted?"Batal hapus":"Hapus","aria-label":`${pg.deleted?"Batal hapus":"Hapus"} halaman ${pg.index+1}`,onclick:()=>{pg.deleted=!pg.deleted;renderPageGrid();}},pg.deleted?"↺":"✕"),mr));
+      sortable(card,i,pages,renderPageGrid);
     }else{
       const on=mode!=="off"&&pg.sel;
       const cls="fcard"+(mode==="pick"?" pick":"")+(on?(current.selDeletes?" deleted":" sel"):"");
@@ -508,10 +578,3 @@ function wire(){
   document.addEventListener("drop",e=>{if(current&&e.dataTransfer&&e.dataTransfer.files.length){e.preventDefault();addFiles(e.dataTransfer.files);}});
 }
 
-/* ---------------- offline app (PWA) ---------------- */
-function registerSW(){
-  if(!("serviceWorker" in navigator)||!/^https?:$/.test(location.protocol)) return;
-  const root=document.querySelector('link[rel=manifest]');
-  const swUrl=root?new URL("sw.js",root.href).href:"sw.js";
-  navigator.serviceWorker.register(swUrl).catch(()=>{});
-}

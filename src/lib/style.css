@@ -171,7 +171,9 @@ body.wide .work{grid-template-columns:1fr 300px}
 .edpage{position:relative;background:#fff;box-shadow:0 2px 12px rgba(0,0,0,.15);flex:none}
 .edpage canvas{position:absolute;inset:0;display:block}
 .edpn{position:absolute;bottom:-19px;left:0;right:0;text-align:center;font-size:12px;color:var(--muted)}
-.edlayer{position:absolute;inset:0;z-index:1;touch-action:none}
+.edlayer{position:absolute;inset:0;z-index:1;touch-action:pan-x pan-y}
+.edlayer[data-mode=draw],.edlayer[data-mode=rect],.edlayer[data-mode=whiteout],.edlayer[data-mode=redact]{touch-action:none}
+.edobj{touch-action:none}
 .edlayer[data-mode=text]{cursor:text}
 .edlayer[data-mode=rect],.edlayer[data-mode=whiteout],.edlayer[data-mode=redact],.edlayer[data-mode=draw]{cursor:crosshair}
 .edobj{position:absolute;cursor:move;white-space:pre;user-select:none;box-sizing:border-box}
@@ -197,3 +199,16 @@ body.wide .work{grid-template-columns:1fr 300px}
 .sigcolors{display:flex;gap:8px}
 .sigcolors .sw{width:28px;height:28px;border-radius:50%;border:3px solid #fff;box-shadow:0 0 0 1px var(--line);cursor:pointer}
 .sigcolors .sw.on{box-shadow:0 0 0 2px var(--ink)}
+/* sortable + toasts */
+.sortable{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+.sortable.dragging{opacity:.85;box-shadow:0 8px 24px rgba(0,0,0,.2);cursor:grabbing}
+.fcard.dropafter{box-shadow:4px 0 0 var(--accent)}
+.fcard .tools .mvl,.fcard .tools .mvr{font-size:11px;padding:3px 7px;color:var(--muted)}
+.fcard .tools button:focus-visible,.tbtn:focus-visible,.go:focus-visible,.btn2:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.toasts{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);z-index:60;display:flex;flex-direction:column;gap:8px;align-items:center;width:min(560px,calc(100% - 24px))}
+.toast{background:#222;color:#fff;border-radius:12px;padding:10px 12px 10px 16px;display:flex;align-items:center;gap:10px;box-shadow:0 6px 24px rgba(0,0,0,.25);font-size:14px;width:100%;animation:tin .2s ease}
+.toast span{flex:1}
+.toast button{background:#fff;color:#222;border:none;border-radius:8px;padding:6px 12px;cursor:pointer;font-weight:600}
+.toast button.tx{background:none;color:#bbb;font-weight:400;padding:4px 6px}
+.toast.out{opacity:0;transform:translateY(8px);transition:.25s}
+@keyframes tin{from{opacity:0;transform:translateY(8px)}}

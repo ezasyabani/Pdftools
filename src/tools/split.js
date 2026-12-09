@@ -33,7 +33,7 @@ startTool({id:"split",name:"Pisah PDF",desc:"Pisahkan halaman menjadi beberapa f
     const res=[];
     for(let g=0;g<groups.length;g++){
       progress(g/groups.length,`Membuat file ${g+1} dari ${groups.length}…`);
-      const out=await PL.PDFDocument.create();const ps=await out.copyPages(src,groups[g].idx);ps.forEach(p=>out.addPage(p));
+      const out=await PL.PDFDocument.create();copyInfo(src,out);const ps=await out.copyPages(src,groups[g].idx);ps.forEach(p=>out.addPage(p));
       res.push({name:`${b}_${groups[g].label}.pdf`,blob:pdfBlob(await out.save())});
     }
     return packResults(res,`${b}_terpisah.zip`);

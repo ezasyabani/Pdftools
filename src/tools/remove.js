@@ -10,6 +10,6 @@ startTool({id:"remove",name:"Hapus Halaman",desc:"Buang halaman yang tidak diper
     const del=new Set(rangesToIdx(parseRanges($("#o_del").value,n)));
     const keep=src.getPageIndices().filter(i=>!del.has(i));
     if(!keep.length) throw new Error("Tidak boleh menghapus semua halaman.");
-    const out=await PL.PDFDocument.create();(await out.copyPages(src,keep)).forEach(p=>out.addPage(p));
-    return {name:`${baseName(items[0].file.name)}_dihapus.pdf`,blob:pdfBlob(await out.save())};
+    const all=src.getPages();reorderPages(src,keep.map(i=>all[i]));
+    return {name:`${baseName(items[0].file.name)}_dihapus.pdf`,blob:pdfBlob(await src.save())};
   }});

@@ -275,10 +275,10 @@ const Editor=(()=>{
     const tabs=el("div",{class:"sigtabs"},...[["draw","Gambar"],["type","Ketik"],["upload","Dari foto"]].map(([k,l])=>el("button",{type:"button",class:"tbtn"+(k==="draw"?" on":""),onclick:e=>{tab=k;tabs.querySelectorAll(".tbtn").forEach(b=>b.classList.toggle("on",b===e.currentTarget));Object.entries(panes).forEach(([pk,pe])=>pe.classList.toggle("hidden",pk!==k));if(k==="type")redrawTyped();}},l)));
     async function done(){
       const src=tab==="draw"?pad:tab==="type"?tcan:upPrev;
-      if(tab==="draw"&&!dirty){alert("Gambar tanda tangan terlebih dahulu.");return;}
-      if(tab==="type"&&!typed.value.trim()){alert("Ketik nama terlebih dahulu.");return;}
-      if(tab==="upload"&&!upImg){alert("Pilih foto tanda tangan terlebih dahulu.");return;}
-      const c=trimCanvas(src);if(!c){alert("Tanda tangan kosong.");return;}
+      if(tab==="draw"&&!dirty){toast("Gambar tanda tangan terlebih dahulu.");return;}
+      if(tab==="type"&&!typed.value.trim()){toast("Ketik nama terlebih dahulu.");return;}
+      if(tab==="upload"&&!upImg){toast("Pilih foto tanda tangan terlebih dahulu.");return;}
+      const c=trimCanvas(src);if(!c){toast("Tanda tangan kosong.");return;}
       const bytes=new Uint8Array(await (await canvasBlob(c,"image/png")).arrayBuffer());
       S.lastSig={bytes,url:URL.createObjectURL(new Blob([bytes],{type:"image/png"}))};
       close();placeSig();

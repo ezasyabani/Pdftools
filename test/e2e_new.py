@@ -23,6 +23,30 @@ for i, line in enumerate(["Koperasi Sejahtera Bersama", "Laporan keuangan tahun 
 im.save(T + "scan.pdf", resolution=200)
 im.crop((0, 120, 1654, 520)).save(T + "scan.png")
 
+# PDF with bookmarks and a heavy image on page 2 (to check structure is kept and size drops)
+from pypdf import PdfWriter
+import random
+photo = Image.new("RGB", (1600, 1200))
+px = photo.load()
+random.seed(1)
+for y in range(0, 1200, 4):
+    for x in range(0, 1600, 4):
+        c = (random.randrange(256), random.randrange(256), random.randrange(256))
+        for dy in range(4):
+            for dx in range(4):
+                px[x + dx, y + dy] = c
+photo.save(T + "photo.jpg", quality=92)
+pages_img = [Image.new("RGB", (1240, 1754), "white") for _ in range(3)]
+pages_img[1].paste(photo.resize((1100, 825)), (70, 300))
+for i, pg in enumerate(pages_img):
+    ImageDraw.Draw(pg).text((100, 100), f"Bab {i+1}", fill="black", font=ImageFont.truetype(font, 60))
+pages_img[0].save(T + "bm_raw.pdf", save_all=True, append_images=pages_img[1:], resolution=150)
+w = PdfWriter(clone_from=T + "bm_raw.pdf")
+for i in range(3):
+    w.add_outline_item(f"Bab {i+1}", i)
+w.add_metadata({"/Title": "Buku Contoh"})
+w.write(T + "bm.pdf")
+
 def text_of(p):
     return subprocess.run(["pdftotext", "-layout", p, "-"], capture_output=True, text=True).stdout
 
@@ -170,6 +194,60 @@ with sync_playwright() as pw:
     process(page, timeout=240000)
     tt = open(download(page, "scan.txt"), encoding="utf-8").read()
     check("Koperasi Sejahtera Bersama" in tt, "ocr: image to text")
+
+    # ---------- Stage 1 checks ----------
+    # Hapus Halaman keeps bookmarks + metadata, and the file gets smaller
+    open_tool(page, "hapus-halaman", ["bm.pdf"])
+    page.wait_for_selector(".fcard.pick")
+    page.fill("#o_del", "2")
+    process(page)
+    hp = download(page, "bm_removed.pdf")
+    r = PdfReader(hp)
+    check(len(r.pages) == 2, "remove: 2 pages left")
+    check(len(r.outline) >= 2 and r.metadata.title == "Buku Contoh", "remove: bookmarks and title kept")
+    check(os.path.getsize(hp) < os.path.getsize(T + "bm.pdf") * 0.5, f"remove: file smaller ({os.path.getsize(T + 'bm.pdf')//1024} KB -> {os.path.getsize(hp)//1024} KB)")
+    # Atur Halaman: reorder with arrow buttons, rotate, delete; bookmarks kept
+    open_tool(page, "atur-halaman", ["bm.pdf"])
+    page.wait_for_selector(".fcard .mvr")
+    page.query_selector_all(".fcard .mvr")[0].click()         # page1 <-> page2
+    page.query_selector_all(".fcard")[2].query_selector("button[title=Putar]").click()
+    process(page)
+    ap = download(page, "bm_organized.pdf")
+    r = PdfReader(ap)
+    order = [p.extract_text() for p in r.pages]
+    check(len(r.outline) >= 2 and r.metadata.title == "Buku Contoh", "organize: bookmarks and title kept")
+    check(r.pages[2].get("/Rotate") == 90 and len(r.pages) == 3, "organize: rotation applied")
+    # mouse drag reorder in Gabung
+    open_tool(page, "gabung", ["a.pdf", "b.pdf", "r.pdf"])
+    page.wait_for_selector(".sortable")
+    names = lambda: [n.inner_text() for n in page.query_selector_all(".fcard .name")]
+    c0 = page.query_selector_all(".sortable")[0].bounding_box()
+    c2 = page.query_selector_all(".sortable")[2].bounding_box()
+    page.mouse.move(c0["x"] + c0["width"] / 2, c0["y"] + 40); page.mouse.down()
+    page.mouse.move(c2["x"] + c2["width"] * 0.8, c2["y"] + 40, steps=12); page.mouse.up()
+    check(names() == ["b.pdf", "r.pdf", "a.pdf"], f"sortable: mouse drag reorder {names()}")
+    # touch long-press drag (synthetic pointer events with pointerType=touch)
+    page.evaluate("""async()=>{
+      const cards=[...document.querySelectorAll('.sortable')];const a=cards[2].getBoundingClientRect(),b=cards[0].getBoundingClientRect();
+      const ev=(t,el,x,y)=>el.dispatchEvent(new PointerEvent(t,{bubbles:true,cancelable:true,pointerId:7,pointerType:'touch',clientX:x,clientY:y,isPrimary:true}));
+      ev('pointerdown',cards[2],a.x+a.width/2,a.y+40);await new Promise(r=>setTimeout(r,420));
+      ev('pointermove',window,b.x+10,b.y+40);ev('pointermove',window,b.x+12,b.y+42);ev('pointerup',window,b.x+12,b.y+42);}""")
+    page.wait_for_timeout(200)
+    check(names() == ["a.pdf", "b.pdf", "r.pdf"], f"sortable: touch long-press reorder {names()}")
+    # Buka Kunci keeps the document (no copy) and removes encryption
+    open_tool(page, "buka-kunci", ["locked.pdf"])
+    page.fill("#o_up", "rahasia")
+    process(page)
+    up = download(page, "unlocked.pdf")
+    r = PdfReader(up)
+    check(not r.is_encrypted and len(r.pages) == 3 and "a.pdf page 1" in text_of(up), "unlock: decrypted, pages and text intact")
+    # editor: page list scrolls on touch except while drawing
+    open_tool(page, "edit", ["b.pdf"])
+    page.wait_for_selector(".edlayer")
+    ta = page.eval_on_selector(".edlayer", "e=>getComputedStyle(e).touchAction")
+    page.click("[data-t=draw]")
+    tb = page.eval_on_selector(".edlayer", "e=>getComputedStyle(e).touchAction")
+    check(ta == "pan-x pan-y" and tb == "none", f"editor touch-action select={ta} draw={tb}")
 
     b.close()
 

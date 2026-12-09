@@ -7,6 +7,7 @@ startTool({id:"merge",name:"Gabung PDF",desc:"Satukan beberapa PDF menjadi satu 
     for(let i=0;i<items.length;i++){
       progress(i/items.length,`Menggabungkan ${items[i].file.name}…`);
       const src=await loadPdfLib(items[i].bytes);
+      if(i===0) copyInfo(src,out);
       const ps=await out.copyPages(src,src.getPageIndices());ps.forEach(p=>out.addPage(p));
     }
     return {name:"gabungan.pdf",blob:pdfBlob(await out.save())};
