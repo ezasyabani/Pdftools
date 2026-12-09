@@ -51,8 +51,10 @@
     </div>
   </section>
 </main>
-<div class="viewer hidden" id="viewer" role="dialog" aria-modal="true">
-  <div class="vh"><span class="vn" id="vName"></span><span class="vp" id="vPage"></span><button type="button" id="vClose" title="Tutup (Esc)">✕ Tutup</button></div>
+<div class="viewer hidden" id="viewer" role="dialog" aria-modal="true" aria-label="Penampil halaman">
+  <div class="vh"><span class="vn" id="vName"></span><span class="vp" id="vPage"></span>
+    <span class="vzoom"><button type="button" id="vZoomOut" title="Perkecil (−)" aria-label="Perkecil">−</button><button type="button" id="vZoom" title="Pas layar (0)">100%</button><button type="button" id="vZoomIn" title="Perbesar (+)" aria-label="Perbesar">+</button></span>
+    <button type="button" id="vClose" title="Tutup (Esc)">✕ Tutup</button></div>
   <div class="vb" id="vBody">
     <button class="nav prev" id="vPrev" type="button" title="Sebelumnya (←)">‹</button>
     <div class="vc" id="vCanvas"></div>

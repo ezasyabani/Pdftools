@@ -213,3 +213,20 @@ body.wide .work{grid-template-columns:1fr 300px}
 .toast.out{opacity:0;transform:translateY(8px);transition:.25s}
 @keyframes tin{from{opacity:0;transform:translateY(8px)}}
 .btn2.cancel{width:100%;margin-top:8px;padding:10px;font-size:15px}
+/* viewer zoom */
+.viewer .vzoom{display:flex;gap:2px}
+.viewer .vzoom button{padding:7px 10px;min-width:34px}
+.viewer .vzoom button:disabled{opacity:.35}
+.viewer.zoomed .vc{display:block;overflow:auto;text-align:center;cursor:grab;inset:0 0 0}
+.viewer.zoomed .vc canvas,.viewer.zoomed .vc img{max-width:none;max-height:none;margin:0 auto;display:block}
+.viewer.zoomed .nav{display:none}
+.viewer .vc.panning{cursor:grabbing}
+.viewer .vc{touch-action:pan-x pan-y}
+.vblank{background:#fff;height:80%;max-width:90%;display:grid;place-items:center;color:#999;font-size:14px}
+/* editor extras */
+.edsep{flex:1}
+.edbar .tbtn:disabled{opacity:.4;cursor:default}
+.guide{position:absolute;pointer-events:none;z-index:4;display:none}
+.guide.v{top:0;bottom:0;width:0;border-left:1px dashed #e0399b}
+.guide.h{left:0;right:0;height:0;border-top:1px dashed #e0399b}
+.edinline{position:absolute;z-index:5;border:1.5px dashed var(--accent);background:rgba(255,255,255,.92);padding:2px;margin:0;resize:none;overflow:hidden;white-space:pre;outline:none;box-sizing:content-box}

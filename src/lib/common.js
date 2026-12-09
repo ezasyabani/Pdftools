@@ -165,14 +165,20 @@ export async function embedImage(doc,it,maxPx){ // used by Gambar ke PDF and OCR
 /* ---------------- Full-screen viewer ---------------- */
 // openViewer({bytes, password, name, start, order, rots})  for a PDF
 // openViewer({images:[{blob,name}], start})                 for images
-export const V={o:null,doc:null,n:0,i:0,rt:0};
+// openViewer({doc|bytes, password, name, start, order, rots})  a PDF
+// openViewer({list:[{doc,index,rot}|{blank:{w,h}}], name, start}) pages from several sources (Atur Halaman)
+// openViewer({images:[{blob,name}], start})                       images
+export const V={o:null,doc:null,n:0,i:0,rt:0,zoom:1,back:null};
+const ZOOMS=[1,1.5,2,3,4];
 export async function openViewer(o){
-  closeViewer();
-  V.o=o;$("#viewer").classList.remove("hidden");document.body.style.overflow="hidden";
+  const opener=document.activeElement;closeViewer();
+  V.o=o;V.zoom=1;V.back=opener;$("#viewer").classList.remove("hidden");document.body.style.overflow="hidden";
   $("#vName").textContent=o.name||"";$("#vPage").textContent="";
-  $("#vCanvas").innerHTML='<div class="vload">Memuat…</div>';
+  $("#vCanvas").replaceChildren(el("div",{class:"vload"},"Memuat…"));
+  $("#vClose").focus();
   try{
-    if(o.doc||o.bytes){
+    if(o.list){V.doc=null;V.n=o.list.length;}
+    else if(o.doc||o.bytes){
       const doc=o.doc?await o.doc:await loadPdfJs(o.bytes,o.password);
       if(V.o!==o){if(!o.doc)doc.destroy();return;}
       V.doc=doc;V.own=!o.doc;V.order=o.order||[...Array(doc.numPages).keys()];V.n=V.order.length;
@@ -182,22 +188,39 @@ export async function openViewer(o){
   }catch(e){$("#vCanvas").replaceChildren(el("div",{class:"vload"},e.message));}
 }
 export function closeViewer(){
-  $("#viewer").classList.add("hidden");document.body.style.overflow="";
+  const was=!!V.o;
+  $("#viewer").classList.add("hidden");$("#viewer").classList.remove("zoomed");document.body.style.overflow="";
   if(V.doc&&V.own)V.doc.destroy();V.doc=null;V.o=null;V.rt++;
+  if(was&&V.back&&document.contains(V.back))V.back.focus();
 }
-export function stepViewer(d){if(!V.o)return;const j=V.i+d;if(j<0||j>=V.n)return;V.i=j;renderViewer();}
+export function stepViewer(d){if(!V.o)return;const j=V.i+d;if(j<0||j>=V.n)return;V.i=j;V.zoom=1;renderViewer();}
+export function zoomViewer(z,keepCenter=true){
+  if(!V.o) return;const box=$("#vCanvas");
+  const cx=box.scrollLeft+box.clientWidth/2,cy=box.scrollTop+box.clientHeight/2,old=V.zoom;
+  V.zoom=Math.max(1,Math.min(4,z));
+  renderViewer().then(()=>{if(keepCenter&&V.zoom>1){const k=V.zoom/old;box.scrollLeft=cx*k-box.clientWidth/2;box.scrollTop=cy*k-box.clientHeight/2;}});
+}
+const stepZoom=d=>{const i=ZOOMS.findIndex(z=>z>=V.zoom-1e-6);zoomViewer(ZOOMS[Math.max(0,Math.min(ZOOMS.length-1,(i<0?0:i)+d))]);};
+// "fit to screen" size: the viewer body minus the side buttons (stable whether zoomed or not)
+const fitBox=()=>{const b=$("#vBody");return {w:Math.max(50,b.clientWidth-152),h:Math.max(50,b.clientHeight-20)};};
 export async function renderViewer(){
-  const t=++V.rt;const o=V.o;
+  const t=++V.rt;const o=V.o;if(!o)return;
   $("#vPage").textContent=V.n>1?`Halaman ${V.i+1} / ${V.n}`:"";
   $("#vPrev").disabled=V.i<=0;$("#vNext").disabled=V.i>=V.n-1;
+  $("#vZoom").textContent=Math.round(V.zoom*100)+"%";$("#vZoomOut").disabled=V.zoom<=1;$("#vZoomIn").disabled=V.zoom>=4;
+  $("#viewer").classList.toggle("zoomed",V.zoom>1);
   const box=$("#vCanvas");
   try{
-    if(V.doc){
-      const idx=V.order[V.i];const page=await V.doc.getPage(idx+1);
-      const rot=(page.rotate+((o.rots&&o.rots[idx])||0))%360;
+    let doc=V.doc,idx,extra=0;
+    if(o.list){const e=o.list[V.i];if(e.blank){box.replaceChildren(el("div",{class:"vblank",style:`aspect-ratio:${e.blank.w}/${e.blank.h}`},"Halaman kosong"));return;}
+      doc=await e.doc;idx=e.index;extra=e.rot||0;}
+    if(doc){
+      if(!o.list){idx=V.order[V.i];extra=(o.rots&&o.rots[idx])||0;}
+      const page=await doc.getPage(idx+1);
+      const rot=(page.rotate+extra)%360;
       const vp1=page.getViewport({scale:1,rotation:rot});
-      const s=Math.max(.05,Math.min(box.clientWidth/vp1.width,box.clientHeight/vp1.height));
-      const dpr=Math.min(window.devicePixelRatio||1,2);
+      const fb=fitBox();const fit=Math.max(.05,Math.min(fb.w/vp1.width,fb.h/vp1.height));
+      const s=fit*V.zoom;const dpr=Math.min(window.devicePixelRatio||1,2);
       const vp=page.getViewport({scale:s*dpr,rotation:rot});
       const c=document.createElement("canvas");c.width=Math.floor(vp.width);c.height=Math.floor(vp.height);
       c.style.width=Math.floor(vp.width/dpr)+"px";c.style.height=Math.floor(vp.height/dpr)+"px";
@@ -206,9 +229,49 @@ export async function renderViewer(){
       if(t!==V.rt)return;box.replaceChildren(c);
     }else{
       const it=o.images[V.i];const im=await loadImage(it.blob);
-      if(t!==V.rt)return;$("#vName").textContent=it.name||"";box.replaceChildren(im);
+      if(t!==V.rt)return;$("#vName").textContent=it.name||"";
+      if(V.zoom>1){const fb=fitBox();im.style.width=Math.round(Math.min(fb.w/im.naturalWidth,fb.h/im.naturalHeight)*im.naturalWidth*V.zoom)+"px";}
+      box.replaceChildren(im);
     }
-  }catch(e){if(t===V.rt)box.innerHTML=`<div class="vload">Halaman tidak bisa ditampilkan.</div>`;}
+  }catch(e){if(t===V.rt)box.replaceChildren(el("div",{class:"vload"},"Halaman tidak bisa ditampilkan."));}
+}
+function wireViewer(){
+  $("#vClose").onclick=closeViewer;$("#vPrev").onclick=()=>stepViewer(-1);$("#vNext").onclick=()=>stepViewer(1);
+  $("#vZoomIn").onclick=()=>stepZoom(1);$("#vZoomOut").onclick=()=>stepZoom(-1);$("#vZoom").onclick=()=>zoomViewer(1);
+  const box=$("#vCanvas");
+  $("#vBody").addEventListener("click",e=>{if(V.zoom===1&&(e.target.id==="vBody"||e.target.id==="vCanvas"))closeViewer();});
+  box.addEventListener("dblclick",()=>zoomViewer(V.zoom>1?1:2));
+  box.addEventListener("wheel",e=>{if(!V.o||!(e.ctrlKey||e.metaKey))return;e.preventDefault();stepZoom(e.deltaY<0?1:-1);},{passive:false});
+  // drag to pan when zoomed; two fingers to pinch-zoom
+  const pts=new Map();let pan=null,pinch=null;
+  box.addEventListener("pointerdown",e=>{
+    pts.set(e.pointerId,{x:e.clientX,y:e.clientY});
+    if(pts.size===2){const [a,b]=[...pts.values()];pinch={d:Math.hypot(a.x-b.x,a.y-b.y),z:V.zoom};pan=null;}
+    else if(V.zoom>1&&e.pointerType==="mouse"){pan={x:e.clientX,y:e.clientY,l:box.scrollLeft,t:box.scrollTop};box.setPointerCapture(e.pointerId);box.classList.add("panning");}
+  });
+  box.addEventListener("pointermove",e=>{
+    if(pts.has(e.pointerId))pts.set(e.pointerId,{x:e.clientX,y:e.clientY});
+    if(pinch&&pts.size===2){const [a,b]=[...pts.values()];const z=Math.max(1,Math.min(4,pinch.z*Math.hypot(a.x-b.x,a.y-b.y)/pinch.d));
+      const cv=box.firstElementChild;if(cv)cv.style.transform=`scale(${z/V.zoom})`;pinch.next=z;}
+    else if(pan){box.scrollLeft=pan.l-(e.clientX-pan.x);box.scrollTop=pan.t-(e.clientY-pan.y);}
+  });
+  const up=e=>{pts.delete(e.pointerId);pan=null;box.classList.remove("panning");
+    if(pinch&&pts.size<2){const z=pinch.next||pinch.z;pinch=null;const cv=box.firstElementChild;if(cv)cv.style.transform="";if(Math.abs(z-V.zoom)>.05)zoomViewer(z);}};
+  box.addEventListener("pointerup",up);box.addEventListener("pointercancel",up);
+  document.addEventListener("keydown",e=>{
+    if(!V.o)return;
+    if(e.key==="Escape")closeViewer();
+    else if(e.key==="ArrowLeft"&&V.zoom===1)stepViewer(-1);else if(e.key==="ArrowRight"&&V.zoom===1)stepViewer(1);
+    else if(e.key==="+"||e.key==="=")stepZoom(1);else if(e.key==="-")stepZoom(-1);else if(e.key==="0")zoomViewer(1);
+    else if(e.key==="Tab"){trapFocus(e,$("#viewer"));}
+  });
+  window.addEventListener("resize",()=>{if(V.o&&V.n)renderViewer();});
+}
+export function trapFocus(e,root){ // keep Tab inside a dialog
+  const f=[...root.querySelectorAll("button:not([disabled]),input:not([disabled]),select,textarea,a[href],[tabindex]:not([tabindex='-1'])")].filter(x=>x.offsetParent!==null);
+  if(!f.length)return;const first=f[0],last=f[f.length-1];
+  if(e.shiftKey&&document.activeElement===first){last.focus();e.preventDefault();}
+  else if(!e.shiftKey&&document.activeElement===last){first.focus();e.preventDefault();}
 }
 
 /* ---------------- Tool page ---------------- */
@@ -388,35 +451,45 @@ export async function initPageGrid(){
   let doc;
   try{doc=await jsDoc(items[0]);}catch(e){box.innerHTML="";setStatus(e.message,true);return;}
   if(token!==gridToken) return;
-  pages=[...Array(doc.numPages).keys()].map(i=>({index:i,rot:0,deleted:false,sel:false}));
-  pageThumbs=pages.map(()=>document.createElement("canvas"));
+  pages=[...Array(doc.numPages).keys()].map(i=>({src:0,index:i,key:`0:${i}`,rot:0,deleted:false,sel:false}));
+  pageThumbs=new Map();
   if(current.afterPages) current.afterPages(doc.numPages);
   if(current.selInput) textToSel();
   renderPageGrid();
 }
 // thumbnails are drawn only when their card comes near the screen, one at a time
-export function queueThumb(idx){
-  const c=pageThumbs[idx];if(!c||c.dataset.state)return;c.dataset.state="queued";const token=gridToken;
+export function thumbOf(pg){let c=pageThumbs.get(pg.key);if(!c){c=document.createElement("canvas");pageThumbs.set(pg.key,c);}return c;}
+export function queueThumb(pg){
+  const c=thumbOf(pg);if(c.dataset.state)return;c.dataset.state="queued";const token=gridToken;
+  if(pg.blank){ // white page with a label
+    const s=150/Math.max(pg.blank.w,pg.blank.h);c.width=Math.round(pg.blank.w*s);c.height=Math.round(pg.blank.h*s);
+    const x=c.getContext("2d");x.fillStyle="#fff";x.fillRect(0,0,c.width,c.height);x.fillStyle="#aaa";x.font="12px system-ui,sans-serif";x.textAlign="center";x.fillText("kosong",c.width/2,c.height/2);
+    c.dataset.state="done";return;
+  }
   gridChain=gridChain.then(async()=>{
     if(token!==gridToken) return;
-    try{const doc=await jsDoc(items[0]);const p=await doc.getPage(idx+1);const vp=p.getViewport({scale:1});
-      await renderPage(doc,idx+1,Math.min(1.5,240/Math.max(vp.width,vp.height)),c);c.dataset.state="done";}
+    try{const doc=await jsDoc(items[pg.src]);const p=await doc.getPage(pg.index+1);const vp=p.getViewport({scale:1});
+      await renderPage(doc,pg.index+1,Math.min(1.5,240/Math.max(vp.width,vp.height)),c);c.dataset.state="done";}
     catch(e){c.dataset.state="";}
   });
 }
 export function viewPage(i){
-  const o={doc:jsDoc(items[0]),name:items[0].file.name,start:i};
-  if(current.organize){o.order=pages.map(p=>p.index);o.rots={};pages.forEach(p=>o.rots[p.index]=p.rot);}
-  openViewer(o);
+  if(current.organize){
+    const list=pages.map(p=>p.blank?{blank:p.blank}:{doc:jsDoc(items[p.src]),index:p.index,rot:p.rot});
+    openViewer({list,name:items[0].file.name,start:i});return;
+  }
+  openViewer({doc:jsDoc(items[0]),name:items[0].file.name,start:i});
 }
+const pageLabel=pg=>pg.blank?"Halaman kosong":pg.src?`${items[pg.src].file.name.length>14?items[pg.src].file.name.slice(0,12)+"…":items[pg.src].file.name} · ${pg.index+1}`:`Halaman ${pg.index+1}`;
 export function renderPageGrid(){
   if(!pages.length) return;
   const box=$("#files");box.innerHTML="";
   const mode=current.organize?"organize":current.selMode();
   if(gridIO) gridIO.disconnect();
-  gridIO=new IntersectionObserver(es=>es.forEach(e=>{if(e.isIntersecting){gridIO.unobserve(e.target);queueThumb(+e.target.dataset.pi);}}),{rootMargin:"500px 0px"});
+  const byKey=new Map(pages.map(p=>[p.key,p]));
+  gridIO=new IntersectionObserver(es=>es.forEach(e=>{if(e.isIntersecting){gridIO.unobserve(e.target);queueThumb(byKey.get(e.target.dataset.pk));}}),{rootMargin:"500px 0px"});
   pages.forEach((pg,i)=>{
-    const c=pageThumbs[pg.index];const sw=pg.rot%180!==0;
+    const c=thumbOf(pg);const sw=pg.rot%180!==0;
     c.style.transform=pg.rot?`rotate(${pg.rot}deg)`:"";c.style.maxWidth=sw?"168px":"";c.style.maxHeight=sw?"126px":"";
     const thumb=el("div",{class:"thumb"},c);
     const zoom=el("button",{class:"zoom",type:"button",title:"Perbesar",html:ZOOM_SVG,onclick:e=>{e.stopPropagation();viewPage(i);}});
@@ -425,7 +498,7 @@ export function renderPageGrid(){
       thumb.addEventListener("click",()=>viewPage(i));
       const [ml,mr]=moveBtns(pages,i,renderPageGrid,"halaman");
       card=el("div",{class:"fcard"+(pg.deleted?" deleted":"")},zoom,thumb,
-        el("div",{class:"pn"},`Halaman ${pg.index+1}`),
+        el("div",{class:"pn"},pageLabel(pg)),
         el("div",{class:"tools"},ml,
           el("button",{type:"button",title:"Putar","aria-label":`Putar halaman ${pg.index+1}`,onclick:()=>{pg.rot=(pg.rot+90)%360;renderPageGrid();}},"↻"),
           el("button",{type:"button",title:pg.deleted?"Batal hapus":"Hapus","aria-label":`${pg.deleted?"Batal hapus":"Hapus"} halaman ${pg.index+1}`,onclick:()=>{pg.deleted=!pg.deleted;renderPageGrid();}},pg.deleted?"↺":"✕"),mr));
@@ -438,7 +511,7 @@ export function renderPageGrid(){
       if(mode==="pick") card.addEventListener("click",()=>{pg.sel=!pg.sel;selToText();renderPageGrid();});
       else thumb.addEventListener("click",()=>viewPage(i));
     }
-    card.dataset.pi=pg.index;if(!c.dataset.state)gridIO.observe(card);
+    card.dataset.pk=pg.key;if(!c.dataset.state)gridIO.observe(card);
     box.append(card);
   });
 }
@@ -577,14 +650,11 @@ export async function renderResult(entries){
 
 /* ---------------- wiring ---------------- */
 export function wire(){
+  wireViewer();
   $("#again").onclick=()=>openTool(current);
   $("#edit").onclick=()=>{resToken++;showStage("work");};
   $("#go").onclick=runTool;
   $("#cancel").onclick=()=>{RUN.cancel=true;$("#cancel").disabled=true;setStatus("Membatalkan…");};
-  $("#vClose").onclick=closeViewer;$("#vPrev").onclick=()=>stepViewer(-1);$("#vNext").onclick=()=>stepViewer(1);
-  $("#vBody").addEventListener("click",e=>{if(e.target.id==="vBody"||e.target.id==="vCanvas")closeViewer();});
-  document.addEventListener("keydown",e=>{if(!V.o)return;if(e.key==="Escape")closeViewer();else if(e.key==="ArrowLeft")stepViewer(-1);else if(e.key==="ArrowRight")stepViewer(1);});
-  window.addEventListener("resize",()=>{if(V.o&&V.n)renderViewer();});
   const drop=$("#dropArea"),picker=$("#picker");
   drop.onclick=()=>picker.click();
   picker.onchange=()=>{if(picker.files.length)addFiles(picker.files);picker.value="";};

@@ -14,7 +14,7 @@ Versi ZIP tersedia dalam dua pilihan: **lengkap** (termasuk OCR, sekitar 9 MB) d
 
 ## Alat yang tersedia
 
-**Atur halaman:** Gabung PDF, Pisah PDF, Atur Halaman (urutkan, putar, hapus lewat pratinjau), Hapus Halaman
+**Atur halaman:** Gabung PDF, Pisah PDF, Atur Halaman (urutkan, putar, hapus, sisipkan halaman kosong atau halaman dari PDF lain), Hapus Halaman
 
 **Optimalkan:** Kompres PDF, OCR (jadikan PDF hasil scan bisa dicari dan disalin; bahasa Indonesia dan Inggris)
 
@@ -37,15 +37,23 @@ Versi ZIP tersedia dalam dua pilihan: **lengkap** (termasuk OCR, sekitar 9 MB) d
 
 Fitur yang ada di semua alat:
 - Pratinjau hasil sebelum diunduh.
-- Penampil layar penuh: klik thumbnail mana pun.
-- Pratinjau langsung untuk watermark dan nomor halaman.
+- Penampil layar penuh dengan zoom: tombol − / +, Ctrl + roda mouse, klik dua kali, atau cubit (*pinch*) di HP.
+- Urutan file dan halaman bisa diubah dengan diseret (di HP: tekan lama lalu geser) atau dengan tombol ◀ ▶.
+- Tombol **Batal** dan perkiraan sisa waktu untuk proses yang lama.
 - Kalau hasilnya banyak file, semuanya dikemas otomatis menjadi satu ZIP.
+
+Editor (Edit PDF, Tanda Tangan, Sensor):
+- Undo/redo (Ctrl+Z / Ctrl+Y).
+- Ketik langsung di kotak teks (klik dua kali untuk mengubahnya).
+- Garis bantu otomatis agar objek rata dengan tepi atau tengah halaman dan objek lain. Tahan Alt untuk mematikannya.
+- Huruf di luar Latin Barat (misalnya Ş, Ω, Ж) otomatis memakai font Unicode.
 
 ### Catatan penting
 
 - **Tanda Tangan** menghasilkan tanda tangan *visual* (gambar), bukan tanda tangan elektronik bersertifikat (TTE).
 - **Sensor** mengubah halaman yang disensor menjadi gambar, supaya teks di balik kotak hitam benar-benar hilang. Akibatnya, teks di halaman itu tidak bisa dipilih lagi.
-- **Kompres** juga mengubah halaman menjadi gambar. Cara ini paling efektif untuk PDF hasil scan.
+- **Kompres** biasanya hanya mengecilkan gambar di dalam PDF, sehingga teks tetap bisa dipilih. Untuk hasil scan yang tetap besar, tersedia *mode ekstrem* yang mengubah setiap halaman menjadi gambar.
+- **Hapus Halaman, Atur Halaman, dan Buka Kunci** mempertahankan bookmark, formulir, dan metadata dokumen.
 - **Edit PDF** tidak bisa mengubah teks asli secara langsung. Cara menggantinya: tutup tulisan lama dengan *Tutup putih*, lalu tulis teks baru di atasnya.
 - **Belum didukung:** konversi Word, Excel, atau PowerPoint ke PDF dan sebaliknya; ringkasan dan terjemahan dengan AI; serta PDF/A. Semua ini butuh mesin pengolah dokumen atau model AI yang terlalu besar untuk berjalan di browser.
 
