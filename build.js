@@ -73,13 +73,21 @@ if (fs.existsSync(nm("tesseract-wasm")) && fs.existsSync(nm("esbuild"))) {
     platform: "browser", write: false, define: { "import.meta.url": '"http://localhost/"' }, logLevel: "error",
   });
   const b64 = (f) => fs.readFileSync(f).toString("base64");
-  write("ocr/ocr-engine.js",
-    "window.PDFLOKAL_OCR={worker:" + JSON.stringify(out.outputFiles[0].text) +
-    ',wasm:"' + b64(nm("tesseract-wasm/dist/tesseract-core.wasm")) +
-    '",wasmFallback:"' + b64(nm("tesseract-wasm/dist/tesseract-core-fallback.wasm")) + '",langs:{}};\n');
+  const worker = out.outputFiles[0].text;
+  const wasm = { simd: nm("tesseract-wasm/dist/tesseract-core.wasm"), basic: nm("tesseract-wasm/dist/tesseract-core-fallback.wasm") };
+  // For the web (http/https): plain binary files, fetched only when OCR is used.
+  write("ocr/ocr-worker.js", worker);
+  write("ocr/tesseract-core-simd.wasm", fs.readFileSync(wasm.simd));
+  write("ocr/tesseract-core-basic.wasm", fs.readFileSync(wasm.basic));
+  // For the folder version (file://): the same data wrapped in .js files, since pages opened
+  // from disk may only load other files through <script> tags. One engine file per CPU type.
+  for (const kind of ["simd", "basic"])
+    write(`ocr/engine-${kind}.js`, "window.PDFLOKAL_OCR=window.PDFLOKAL_OCR||{langs:{}};PDFLOKAL_OCR.worker=" +
+      JSON.stringify(worker) + ';PDFLOKAL_OCR.wasm="' + b64(wasm[kind]) + '";\n');
   for (const lang of ["ind", "eng"]) {
     const f = nm(`@tesseract.js-data/${lang}/4.0.0_best_int/${lang}.traineddata.gz`);
-    write(`ocr/lang-${lang}.js`, `window.PDFLOKAL_OCR.langs.${lang}="${b64(f)}";\n`);
+    write(`ocr/${lang}.traineddata.gz`, fs.readFileSync(f));
+    write(`ocr/lang-${lang}.js`, `window.PDFLOKAL_OCR=window.PDFLOKAL_OCR||{langs:{}};PDFLOKAL_OCR.langs.${lang}="${b64(f)}";\n`);
   }
   ocr = true;
 } else console.warn("OCR pack skipped (tesseract-wasm or esbuild not installed)");

@@ -23,6 +23,8 @@ jobs:
         run: |
           mkdir -p release
           cp -r dist pdf-lokal
+          # the folder version uses the .js-wrapped OCR files; the binary copies are for the web
+          rm -f pdf-lokal/ocr/*.wasm pdf-lokal/ocr/*.gz pdf-lokal/ocr/ocr-worker.js pdf-lokal/sw.js
           zip -qr release/pdf-lokal-offline-lengkap.zip pdf-lokal
           rm -rf pdf-lokal/ocr
           zip -qr release/pdf-lokal-offline-tanpa-ocr.zip pdf-lokal

@@ -249,6 +249,32 @@ with sync_playwright() as pw:
     tb = page.eval_on_selector(".edlayer", "e=>getComputedStyle(e).touchAction")
     check(ta == "pan-x pan-y" and tb == "none", f"editor touch-action select={ta} draw={tb}")
 
+    # ---------- Stage 2 checks ----------
+    # lazy page grid: a 60-page document only draws what is near the screen
+    from pypdf import PdfWriter as _W
+    w60 = _W()
+    for _ in range(12):
+        w60.append(T + "b.pdf")
+    w60.write(T + "p60.pdf")
+    open_tool(page, "atur-halaman", ["p60.pdf"])
+    page.wait_for_selector(".fcard")
+    page.wait_for_timeout(1500)
+    done = page.evaluate("[...document.querySelectorAll('#files canvas')].filter(c=>c.dataset.state==='done').length")
+    check(0 < done < 40, f"lazy grid: {done} of 60 thumbnails drawn at first")
+    page.evaluate("window.scrollTo(0, document.body.scrollHeight)")
+    page.wait_for_timeout(2500)
+    done2 = page.evaluate("[...document.querySelectorAll('#files canvas')].filter(c=>c.dataset.state==='done').length")
+    check(done2 > done, f"lazy grid: more drawn after scrolling ({done2})")
+    # cancel a long job
+    open_tool(page, "kompres", ["p60.pdf"])
+    page.check("input[value=low]")
+    page.click("#go")
+    page.wait_for_function("document.querySelector('#status').textContent.includes('halaman 3')", timeout=30000)
+    check(page.is_visible("#cancel"), "cancel button visible while processing")
+    page.click("#cancel")
+    page.wait_for_function("document.querySelector('#status').textContent.includes('Dibatalkan')", timeout=30000)
+    check(page.is_hidden("#resultArea") and page.is_hidden("#cancel"), "cancel stops the job")
+
     b.close()
 
 print(f"\n{len(ok)} checks passed")

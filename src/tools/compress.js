@@ -10,15 +10,14 @@ startTool({id:"compress",name:"Kompres PDF",desc:"Perkecil ukuran file PDF, coco
     const L={low:[2,.75],mid:[1.5,.6],high:[1.1,.42]}[document.querySelector('input[name=lvl]:checked').value];
     const res=[];let before=0,after=0;
     for(let f=0;f<items.length;f++){
-      const doc=await loadPdfJs(items[f].bytes);const out=await PL.PDFDocument.create();
+      const doc=await jsDoc(items[f]);const out=await PL.PDFDocument.create();
       for(let i=1;i<=doc.numPages;i++){
         progress(((f+(i-1)/doc.numPages)/items.length),`${items[f].file.name}: halaman ${i}/${doc.numPages}`);
         const r=await renderPage(doc,i,L[0]);
-        const jpg=await out.embedJpg(new Uint8Array(await (await canvasBlob(r.canvas,"image/jpeg",L[1])).arrayBuffer()));
+        const jpg=await out.embedJpg(new Uint8Array(await (await encodeCanvas(r.canvas,"image/jpeg",L[1])).arrayBuffer()));
         out.addPage([r.width,r.height]).drawImage(jpg,{x:0,y:0,width:r.width,height:r.height});
         r.canvas.width=r.canvas.height=0;
       }
-      doc.destroy();
       let bytes=await out.save();
       if(bytes.length>=items[f].bytes.length) bytes=items[f].bytes;
       before+=items[f].bytes.length;after+=bytes.length;

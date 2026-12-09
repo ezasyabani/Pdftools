@@ -15,8 +15,8 @@ function visToUser(b,vx,vy){ // visual point (origin bottom-left of what is disp
 
 async function cropWorkspace(box){
   box.innerHTML='<div class="empty">Memuat halaman…</div>';
-  if(CR.doc){CR.doc.destroy();CR.doc=null;}
-  try{CR.doc=await loadPdfJs(items[0].bytes);}catch(e){box.innerHTML="";setStatus(e.message,true);return;}
+  CR.doc=null;
+  try{CR.doc=await jsDoc(items[0]);}catch(e){box.innerHTML="";setStatus(e.message,true);return;}
   CR.n=CR.doc.numPages;CR.page=0;CR.box={l:.05,t:.05,r:.95,b:.95};
   box.replaceChildren(el("div",{class:"cropwrap"},
     el("div",{class:"cropstage",id:"cropStage"},

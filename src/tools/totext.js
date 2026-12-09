@@ -52,7 +52,7 @@ startTool({
    <div class="field"><label style="display:flex;gap:8px;font-size:14px"><input type="checkbox" id="o_sep" checked> Tandai batas setiap halaman</label></div>
    <div class="note">Hanya untuk PDF yang teksnya bisa dipilih. Untuk PDF hasil scan, pakai alat <a href="ocr.html">OCR</a>.</div>`,
   async run(){
-    const doc=await loadPdfJs(items[0].bytes);const md=document.querySelector('input[name=fmt]:checked').value==="md";
+    const doc=await jsDoc(items[0]);const md=document.querySelector('input[name=fmt]:checked').value==="md";
     const idx=$("#o_pg").value.trim()?rangesToIdx(parseRanges($("#o_pg").value,doc.numPages)):[...Array(doc.numPages).keys()];
     const per=[];const sizes=[];
     for(let k=0;k<idx.length;k++){
@@ -60,7 +60,6 @@ startTool({
       const lines=await pageLines(await doc.getPage(idx[k]+1));per.push(lines);
       for(const l of lines) for(let c=0;c<Math.min(l.text.length,200);c+=20) sizes.push(l.size);
     }
-    doc.destroy();
     sizes.sort((a,b)=>a-b);const median=sizes.length?sizes[sizes.length>>1]:10;
     const sep=$("#o_sep").checked;let chars=0;
     const parts=per.map((lines,k)=>{const t=linesToText(lines,md,median);chars+=t.length;

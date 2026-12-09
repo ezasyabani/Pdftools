@@ -40,11 +40,11 @@ const Editor=(()=>{
   /* ---------- layout ---------- */
   async function workspace(box){
     box.innerHTML='<div class="empty">Memuat halaman…</div>';
-    if(S.doc){S.doc.destroy();S.doc=null;}
+    S.doc=null;
     S.objs=[];S.sel=null;S.pages=[];const t=++S.token;
     await metrics();
-    let doc;try{doc=await loadPdfJs(items[0].bytes);}catch(e){box.innerHTML="";setStatus(e.message,true);return;}
-    if(t!==S.token){doc.destroy();return;}
+    let doc;try{doc=await jsDoc(items[0]);}catch(e){box.innerHTML="";setStatus(e.message,true);return;}
+    if(t!==S.token) return;
     S.doc=doc;
     const bar=el("div",{class:"edbar",id:"edBar"});
     for(const k of S.cfg.tools){const [ic,label]=TOOLDEF[k];
@@ -337,7 +337,7 @@ const Editor=(()=>{
       if(!byPage[i]){const [cp]=await out.copyPages(src,[i]);out.addPage(cp);continue;}
       const r=await renderPage(S.doc,i+1,scale);const c=r.canvas;const x=c.getContext("2d");x.fillStyle="#000";
       for(const b of byPage[i]) x.fillRect(Math.floor(b.x*scale),Math.floor(b.y*scale),Math.ceil(b.w*scale)+1,Math.ceil(b.h*scale)+1);
-      const jpg=await out.embedJpg(new Uint8Array(await (await canvasBlob(c,"image/jpeg",.92)).arrayBuffer()));
+      const jpg=await out.embedJpg(await blobBytes(await encodeCanvas(c,"image/jpeg",.92)));
       out.addPage([r.width,r.height]).drawImage(jpg,{x:0,y:0,width:r.width,height:r.height});
       c.width=c.height=0;
     }

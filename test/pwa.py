@@ -18,7 +18,28 @@ try:
         assert n > 40, n
         manifest = page.evaluate("fetch('manifest.webmanifest').then(r=>r.json())")
         assert manifest["name"] == "PDF Lokal"
+        # OCR over http uses the binary files, then works offline from the cache
+        samples = os.path.join(os.path.dirname(os.path.abspath(__file__)), "samples")
+        page.goto("http://localhost:8765/alat/ocr.html")
+        page.wait_for_selector("#loading", state="detached", timeout=15000)
+        reqs = []
+        page.on("request", lambda r: reqs.append(r.url.split("/")[-1]))
+        page.set_input_files("#picker", [os.path.join(samples, "scan.png")])
+        page.check("input[value=txt]")
+        page.click("#go")
+        page.wait_for_selector("#resultArea:not(.hidden)", timeout=120000)
+        assert "Koperasi" in page.inner_text("#rgrid"), page.inner_text("#rgrid")[:200]
+        got = sorted(set(x for x in reqs if "ocr" in x or x.endswith(".wasm") or x.endswith(".gz")))
+        assert "engine-simd.js" not in got and "engine-basic.js" not in got, got
+        print("web OCR OK, fetched:", got)
         ctx.set_offline(True)
+        page.goto("http://localhost:8765/alat/ocr.html")
+        page.wait_for_selector("#loading", state="detached", timeout=15000)
+        page.set_input_files("#picker", [os.path.join(samples, "scan.png")])
+        page.check("input[value=txt]")
+        page.click("#go")
+        page.wait_for_selector("#resultArea:not(.hidden)", timeout=120000)
+        print("offline OCR from cache OK")
         page.goto("http://localhost:8765/alat/gabung.html")
         page.wait_for_selector("#loading", state="detached", timeout=15000)
         assert page.inner_text("#tTitle") == "Gabung PDF"

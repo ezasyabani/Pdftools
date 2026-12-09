@@ -4,24 +4,37 @@
    The engine and language data live in ../ocr/ and are loaded only when needed. */
 const OCRW={worker:null,lang:null,busy:null};
 
-async function gunzip(u){const st=new Blob([u]).stream().pipeThrough(new DecompressionStream("gzip"));return new Uint8Array(await new Response(st).arrayBuffer());}
+async function gunzip(u){
+  if(u[0]!==0x1f||u[1]!==0x8b) return u; // already decompressed (e.g. by the web server)
+  const st=new Blob([u]).stream().pipeThrough(new DecompressionStream("gzip"));return new Uint8Array(await new Response(st).arrayBuffer());
+}
 function simdSupported(){try{return WebAssembly.validate(new Uint8Array([0,97,115,109,1,0,0,0,1,5,1,96,0,1,123,3,2,1,0,10,10,1,8,0,65,0,253,15,253,98,11]));}catch(e){return false;}}
-
+const MISSING_OCR="Paket OCR belum tersedia. Di versi folder, pastikan folder \"ocr\" ada di samping folder \"alat\" (pakai ZIP lengkap). Di versi web, buka alat ini sekali saat ada internet agar paketnya tersimpan.";
+async function fetchBin(url){const r=await fetch(url);if(!r.ok)throw new Error(r.status);return new Uint8Array(await r.arrayBuffer());}
+// Web: fetch the binary files (smaller, cached by the offline app). Folder (file://): load the .js-wrapped copies.
+async function loadOcrData(lang,kind){
+  if(/^https?:$/.test(location.protocol)){
+    try{
+      const [w,wasm,model]=await Promise.all([fetch("../ocr/ocr-worker.js").then(r=>{if(!r.ok)throw 0;return r.text();}),
+        fetchBin(`../ocr/tesseract-core-${kind}.wasm`),fetchBin(`../ocr/${lang}.traineddata.gz`)]);
+      return {worker:w,wasm,model:await gunzip(model)};
+    }catch(e){throw new Error(MISSING_OCR);}
+  }
+  try{await loadScript(`../ocr/engine-${kind}.js`);await loadScript(`../ocr/lang-${lang}.js`);}catch(e){throw new Error(MISSING_OCR);}
+  const P=window.PDFLOKAL_OCR;
+  return {worker:P.worker,wasm:b64ToBytes(P.wasm),model:await gunzip(b64ToBytes(P.langs[lang]))};
+}
 async function ocrEngine(lang){
   if(OCRW.worker&&OCRW.lang===lang) return OCRW.worker;
   setStatus("Menyiapkan mesin OCR…");
-  try{await loadScript("../ocr/ocr-engine.js");await loadScript(`../ocr/lang-${lang}.js`);}
-  catch(e){throw new Error("Paket OCR belum terpasang. Pastikan folder \"ocr\" ada di samping folder \"alat\" (pakai versi ZIP lengkap), atau buka lewat internet sekali agar paketnya tersimpan.");}
-  const P=window.PDFLOKAL_OCR;
   if(!("DecompressionStream" in window)) throw new Error("Browser ini terlalu lama untuk OCR. Pakai Chrome, Edge, Firefox, atau Safari versi terbaru.");
+  const d=await loadOcrData(lang,simdSupported()?"simd":"basic");
   if(OCRW.worker) OCRW.worker.terminate();
-  const wasm=b64ToBytes(simdSupported()?P.wasm:P.wasmFallback);
-  const model=await gunzip(b64ToBytes(P.langs[lang]));
-  const w=new Worker(URL.createObjectURL(new Blob([P.worker],{type:"text/javascript"})));
+  const w=new Worker(URL.createObjectURL(new Blob([d.worker],{type:"text/javascript"})));
   await new Promise((res,rej)=>{
     w.onmessage=e=>{if(e.data.type==="ready")res();else if(e.data.type==="error")rej(new Error("Mesin OCR gagal dimulai: "+e.data.message));};
-    w.onerror=e=>rej(new Error("Mesin OCR gagal dimulai."));
-    w.postMessage({type:"init",wasm:wasm.buffer,model},[wasm.buffer]);
+    w.onerror=()=>rej(new Error("Mesin OCR gagal dimulai."));
+    w.postMessage({type:"init",wasm:d.wasm.buffer,model:d.model},[d.wasm.buffer]);
   });
   OCRW.worker=w;OCRW.lang=lang;return w;
 }
@@ -89,12 +102,12 @@ startTool({
     // count pages for progress
     const plan=[];
     for(const it of items){
-      if(isPdf(it.file)){const d=await loadPdfJs(it.bytes);plan.push({it,n:d.numPages});total+=d.numPages;d.destroy();}
+      if(isPdf(it.file)){const d=await jsDoc(it);plan.push({it,n:d.numPages});total+=d.numPages;}
       else{plan.push({it,n:1});total+=1;}
     }
     for(const {it,n} of plan){
       if(isPdf(it.file)){
-        const doc=await loadPdfJs(it.bytes);const src=toPdf?await loadPdfLib(it.bytes):null;
+        const doc=await jsDoc(it);const src=toPdf?await loadPdfLib(it.bytes):null;
         for(let i=0;i<n;i++){
           const label=`${it.file.name}: halaman ${i+1}/${n}`;progress(done/total,label);
           const pg=await doc.getPage(i+1);
@@ -103,18 +116,17 @@ startTool({
             if(chars>40){skipped++;done++;if(!toPdf)texts.push(tc.items.map(x=>x.str).join(" "));continue;}}
           const vp=pg.getViewport({scale:1});let sc=dpi/72;const maxSide=4200;if(Math.max(vp.width,vp.height)*sc>maxSide)sc=maxSide/Math.max(vp.width,vp.height);
           const r=await renderPage(doc,i+1,sc);
-          const words=await ocrImage(w,canvasData(r.canvas),p=>progress((done+p)/total,`${label} · mengenali teks ${Math.round(p*100)}%`));
+          const words=await ocrImage(w,canvasData(r.canvas),p=>showProgress((done+p)/total,`${label} · mengenali teks ${Math.round(p*100)}%`));
           r.canvas.width=r.canvas.height=0;
           if(toPdf) addTextLayer(copied,font,words,1/sc); else texts.push(wordsToText(words));
           done++;
         }
-        doc.destroy();
       }else{
         progress(done/total,`${it.file.name}…`);
         const im=await loadImage(it.file);let sc=1;const maxSide=4200;if(Math.max(im.naturalWidth,im.naturalHeight)>maxSide)sc=maxSide/Math.max(im.naturalWidth,im.naturalHeight);
         const c=el("canvas");c.width=Math.round(im.naturalWidth*sc);c.height=Math.round(im.naturalHeight*sc);
         const x=c.getContext("2d");x.fillStyle="#fff";x.fillRect(0,0,c.width,c.height);x.drawImage(im,0,0,c.width,c.height);
-        const words=await ocrImage(w,canvasData(c),p=>progress((done+p)/total,`${it.file.name} · mengenali teks ${Math.round(p*100)}%`));
+        const words=await ocrImage(w,canvasData(c),p=>showProgress((done+p)/total,`${it.file.name} · mengenali teks ${Math.round(p*100)}%`));
         if(toPdf){
           let ptPerPx=72/200;const long=Math.max(c.width,c.height)*ptPerPx;if(long>1190)ptPerPx*=1190/long;if(long<400)ptPerPx*=400/long;
           const {img}=await embedImage(out,it);const pw=c.width*ptPerPx,ph=c.height*ptPerPx;

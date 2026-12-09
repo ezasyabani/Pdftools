@@ -212,3 +212,4 @@ body.wide .work{grid-template-columns:1fr 300px}
 .toast button.tx{background:none;color:#bbb;font-weight:400;padding:4px 6px}
 .toast.out{opacity:0;transform:translateY(8px);transition:.25s}
 @keyframes tin{from{opacity:0;transform:translateY(8px)}}
+.btn2.cancel{width:100%;margin-top:8px;padding:10px;font-size:15px}

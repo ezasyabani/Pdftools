@@ -60,6 +60,32 @@ async function loadPdfJs(bytes,password){
     throw new Error("File PDF tidak bisa dibaca (mungkin rusak).");
   }
 }
+/* one PDF.js document per input file, shared by thumbnails, page grids, viewer and tools */
+function jsDoc(it){if(!it._js){it._js=loadPdfJs(it.bytes);it._js.catch(()=>{});}return it._js;}
+function releaseItems(list){for(const it of list)if(it&&it._js){it._js.then(d=>d.destroy()).catch(()=>{});it._js=null;}}
+
+/* JPEG/PNG encoding off the main thread (OffscreenCanvas worker), with a plain fallback */
+let _encW=null,_encSeq=0;const _encJobs=new Map();
+function _encoder(){
+  if(_encW!==null) return _encW;
+  try{
+    if(typeof OffscreenCanvas==="undefined"||!OffscreenCanvas.prototype.convertToBlob||typeof createImageBitmap==="undefined") throw 0;
+    const code="self.onmessage=async e=>{const {id,bmp,type,q}=e.data;try{const c=new OffscreenCanvas(bmp.width,bmp.height);const x=c.getContext('2d');"+
+      "if(type==='image/jpeg'){x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);}x.drawImage(bmp,0,0);bmp.close();"+
+      "self.postMessage({id,b:await c.convertToBlob({type,quality:q})});}catch(err){self.postMessage({id,err:String(err)});}};";
+    _encW=new Worker(URL.createObjectURL(new Blob([code],{type:"text/javascript"})));
+    _encW.onmessage=e=>{const j=_encJobs.get(e.data.id);_encJobs.delete(e.data.id);if(e.data.err)j.rej(new Error(e.data.err));else j.res(e.data.b);};
+    _encW.onerror=()=>{_encW=false;for(const j of _encJobs.values())j.retry();_encJobs.clear();};
+  }catch(_){_encW=false;}
+  return _encW;
+}
+async function encodeCanvas(c,type,q){
+  const w=_encoder();if(!w) return canvasBlob(c,type,q);
+  const bmp=await createImageBitmap(c);const id=++_encSeq;
+  return new Promise((res,rej)=>{_encJobs.set(id,{res,rej,retry:()=>canvasBlob(c,type,q).then(res,rej)});w.postMessage({id,bmp,type,q},[bmp]);});
+}
+const blobBytes=async b=>new Uint8Array(await b.arrayBuffer());
+
 async function renderPage(doc,num,scale,canvas){
   const page=await doc.getPage(num);
   const vp=page.getViewport({scale});
@@ -178,10 +204,10 @@ async function openViewer(o){
   $("#vName").textContent=o.name||"";$("#vPage").textContent="";
   $("#vCanvas").innerHTML='<div class="vload">Memuat…</div>';
   try{
-    if(o.bytes){
-      const doc=await loadPdfJs(o.bytes,o.password);
-      if(V.o!==o){doc.destroy();return;}
-      V.doc=doc;V.order=o.order||[...Array(doc.numPages).keys()];V.n=V.order.length;
+    if(o.doc||o.bytes){
+      const doc=o.doc?await o.doc:await loadPdfJs(o.bytes,o.password);
+      if(V.o!==o){if(!o.doc)doc.destroy();return;}
+      V.doc=doc;V.own=!o.doc;V.order=o.order||[...Array(doc.numPages).keys()];V.n=V.order.length;
     }else{V.doc=null;V.n=o.images.length;}
     V.i=Math.min(Math.max(o.start||0,0),V.n-1);
     renderViewer();
@@ -189,7 +215,7 @@ async function openViewer(o){
 }
 function closeViewer(){
   $("#viewer").classList.add("hidden");document.body.style.overflow="";
-  if(V.doc){V.doc.destroy();V.doc=null;}V.o=null;V.rt++;
+  if(V.doc&&V.own)V.doc.destroy();V.doc=null;V.o=null;V.rt++;
 }
 function stepViewer(d){if(!V.o)return;const j=V.i+d;if(j<0||j>=V.n)return;V.i=j;renderViewer();}
 async function renderViewer(){
@@ -225,7 +251,7 @@ function startTool(def){
 }
 function openTool(def){
   closeViewer();
-  current=def;items=[];pages=[];pageThumbs=[];gridToken++;LP.src=null;LP.id=null;
+  releaseItems(items);current=def;items=[];pages=[];pageThumbs=[];gridToken++;LP.src=null;LP.id=null;
   $("#tTitle").textContent=current.name;$("#tDesc").textContent=current.desc;
   const acc=current.accept;
   $("#dropHint").textContent=current.dropHint||`atau seret ${acc==="pdf"?(current.multiple?"file PDF":"satu file PDF"):acc==="image"?"gambar":"file PDF atau gambar"} ke sini`;
@@ -247,14 +273,22 @@ function showStage(s){
 }
 function toast(msg,opts){if(window.showToast)window.showToast(msg,opts);else setStatus(msg,true);}
 function setStatus(msg,err){const s=$("#status");s.textContent=msg;s.classList.toggle("err",!!err);}
-function progress(frac,msg){$("#bar").style.display="block";$("#bar i").style.width=Math.round(frac*100)+"%";if(msg)setStatus(msg);}
+const RUN={active:false,cancel:false,start:0};
+class CancelError extends Error{constructor(){super("Dibatalkan.");this.cancelled=true;}}
+function showProgress(frac,msg){ // updates the bar; never throws (safe inside callbacks)
+  $("#bar").style.display="block";$("#bar i").style.width=Math.round(Math.min(1,frac)*100)+"%";
+  let eta="";const el=(performance.now()-RUN.start)/1000;
+  if(RUN.active&&frac>0.04&&frac<0.99&&el>2){const left=el*(1-frac)/frac;eta=left<60?` · sisa ±${Math.max(1,Math.round(left))} dtk`:` · sisa ±${Math.round(left/60)} mnt`;}
+  if(msg)setStatus(msg+eta);
+}
+function progress(frac,msg){showProgress(frac,msg);if(RUN.cancel)throw new CancelError();}
 
 async function addFiles(list){
   const accOk=f=>current.accept==="pdf"?isPdf(f):current.accept==="image"?isImg(f):(isPdf(f)||isImg(f));
   const ok=[...list].filter(accOk);
   if(ok.length<list.length) toast(current.accept==="pdf"?"Sebagian file dilewati karena bukan PDF.":current.accept==="image"?"Sebagian file dilewati karena bukan gambar.":"Sebagian file dilewati karena bukan PDF atau gambar.");
   if(!ok.length) return;
-  if(!current.multiple){items=[];}
+  if(!current.multiple){releaseItems(items);items=[];}
   for(const f of (current.multiple?ok:ok.slice(0,1))) items.push({id:++uid,file:f,bytes:new Uint8Array(await f.arrayBuffer())});
   showStage("work");
   await filesChanged();
@@ -276,7 +310,7 @@ function renderFiles(){
       makeThumb(it);
     }
     const card=el("div",{class:"fcard"},
-      el("button",{class:"x",type:"button",title:"Hapus file ini","aria-label":"Hapus "+it.file.name,onclick:()=>{items.splice(i,1);filesChanged();}},"×"),
+      el("button",{class:"x",type:"button",title:"Hapus file ini","aria-label":"Hapus "+it.file.name,onclick:()=>{releaseItems(items.splice(i,1));filesChanged();}},"×"),
       el("button",{class:"zoom",type:"button",title:"Perbesar","aria-label":"Lihat "+it.file.name,html:ZOOM_SVG,onclick:()=>viewItem(it)}),
       it.thumbBox,el("div",{class:"name"},it.file.name),el("div",{class:"meta",id:"meta"+it.id},metaText(it)));
     if(current.reorder&&items.length>1){card.append(el("div",{class:"tools"},...moveBtns(items,i,renderFiles,"file")));sortable(card,i,items,renderFiles);}
@@ -289,16 +323,16 @@ async function makeThumb(it){
   const box=it.thumbBox;
   try{
     if(isImg(it.file)){const im=await loadImage(it.file);box.replaceChildren(im);return;}
-    const doc=await loadPdfJs(it.bytes);it.pageCount=doc.numPages;
+    const doc=await jsDoc(it);it.pageCount=doc.numPages;
     const m=document.getElementById("meta"+it.id);if(m)m.textContent=metaText(it);
     const p=await doc.getPage(1);const vp=p.getViewport({scale:1});
-    const r=await renderPage(doc,1,Math.min(2,260/vp.height));box.replaceChildren(r.canvas);doc.destroy();
+    const r=await renderPage(doc,1,Math.min(2,260/vp.height));box.replaceChildren(r.canvas);
   }catch(e){it.locked=/password/i.test(e.message);box.innerHTML=`<span style="font-size:12px;color:var(--muted);padding:8px;text-align:center">${it.locked?"🔒 Terkunci":"Pratinjau tidak tersedia"}</span>`;}
 }
 function viewItem(it){
   if(isImg(it.file)){const imgs=items.map(x=>({blob:x.file,name:x.file.name}));openViewer({images:imgs,start:items.indexOf(it)});return;}
   if(it.locked){setStatus("File ini dikunci password, jadi tidak bisa dipratinjau.",true);return;}
-  openViewer({bytes:it.bytes,name:it.file.name});
+  openViewer({doc:jsDoc(it),name:it.file.name});
 }
 
 /* reorder: mouse = drag; touch/pen = long-press, then drag. Arrow buttons are the keyboard/fallback way. */
@@ -380,26 +414,30 @@ function pruneUnreachable(doc){
 }
 
 /* page grid (organize, split, remove) */
+let gridIO=null,gridChain=Promise.resolve();
 async function initPageGrid(){
   const box=$("#files");box.innerHTML="Memuat halaman…";const token=++gridToken;
   let doc;
-  try{doc=await loadPdfJs(items[0].bytes);}catch(e){box.innerHTML="";setStatus(e.message,true);return;}
-  if(token!==gridToken){doc.destroy();return;}
+  try{doc=await jsDoc(items[0]);}catch(e){box.innerHTML="";setStatus(e.message,true);return;}
+  if(token!==gridToken) return;
   pages=[...Array(doc.numPages).keys()].map(i=>({index:i,rot:0,deleted:false,sel:false}));
   pageThumbs=pages.map(()=>document.createElement("canvas"));
   if(current.afterPages) current.afterPages(doc.numPages);
   if(current.selInput) textToSel();
   renderPageGrid();
-  try{
-    for(let i=0;i<doc.numPages;i++){
-      if(token!==gridToken) break;
-      const p=await doc.getPage(i+1);const vp=p.getViewport({scale:1});
-      await renderPage(doc,i+1,Math.min(1.5,240/Math.max(vp.width,vp.height)),pageThumbs[i]);
-    }
-  }finally{doc.destroy();}
+}
+// thumbnails are drawn only when their card comes near the screen, one at a time
+function queueThumb(idx){
+  const c=pageThumbs[idx];if(!c||c.dataset.state)return;c.dataset.state="queued";const token=gridToken;
+  gridChain=gridChain.then(async()=>{
+    if(token!==gridToken) return;
+    try{const doc=await jsDoc(items[0]);const p=await doc.getPage(idx+1);const vp=p.getViewport({scale:1});
+      await renderPage(doc,idx+1,Math.min(1.5,240/Math.max(vp.width,vp.height)),c);c.dataset.state="done";}
+    catch(e){c.dataset.state="";}
+  });
 }
 function viewPage(i){
-  const o={bytes:items[0].bytes,name:items[0].file.name,start:i};
+  const o={doc:jsDoc(items[0]),name:items[0].file.name,start:i};
   if(current.organize){o.order=pages.map(p=>p.index);o.rots={};pages.forEach(p=>o.rots[p.index]=p.rot);}
   openViewer(o);
 }
@@ -407,6 +445,8 @@ function renderPageGrid(){
   if(!pages.length) return;
   const box=$("#files");box.innerHTML="";
   const mode=current.organize?"organize":current.selMode();
+  if(gridIO) gridIO.disconnect();
+  gridIO=new IntersectionObserver(es=>es.forEach(e=>{if(e.isIntersecting){gridIO.unobserve(e.target);queueThumb(+e.target.dataset.pi);}}),{rootMargin:"500px 0px"});
   pages.forEach((pg,i)=>{
     const c=pageThumbs[pg.index];const sw=pg.rot%180!==0;
     c.style.transform=pg.rot?`rotate(${pg.rot}deg)`:"";c.style.maxWidth=sw?"168px":"";c.style.maxHeight=sw?"126px":"";
@@ -430,6 +470,7 @@ function renderPageGrid(){
       if(mode==="pick") card.addEventListener("click",()=>{pg.sel=!pg.sel;selToText();renderPageGrid();});
       else thumb.addEventListener("click",()=>viewPage(i));
     }
+    card.dataset.pi=pg.index;if(!c.dataset.state)gridIO.observe(card);
     box.append(card);
   });
 }
@@ -487,7 +528,9 @@ async function renderLivePreview(){
 let resToken=0;
 async function runTool(){
   if(current.min&&items.length<current.min){setStatus(`Tambahkan minimal ${current.min} file.`,true);return;}
-  const btn=$("#go");btn.disabled=true;setStatus("Memproses…");progress(0);
+  const btn=$("#go");btn.disabled=true;RUN.active=true;RUN.cancel=false;RUN.start=performance.now();
+  const cancel=$("#cancel");cancel.classList.remove("hidden");cancel.disabled=false;
+  setStatus("Memproses…");showProgress(0);
   await sleep(30);
   try{
     const r=await current.run();
@@ -504,8 +547,11 @@ async function runTool(){
     showStage("result");window.scrollTo(0,0);
     if(r.view){resToken++;const g=$("#rgrid");g.className="rview";g.replaceChildren(r.view);}
     else{$("#rgrid").className="rgrid";renderResult(r.entries||[r]);}
-  }catch(e){console.error(e);setStatus(e.message||String(e),true);$("#bar").style.display="none";}
-  finally{btn.disabled=false;}
+  }catch(e){
+    if(e&&e.cancelled){setStatus("Dibatalkan.");}else{console.error(e);setStatus(e.message||String(e),true);}
+    $("#bar").style.display="none";
+  }
+  finally{btn.disabled=false;RUN.active=false;$("#cancel").classList.add("hidden");}
 }
 async function renderResult(entries){
   const t=++resToken;const grid=$("#rgrid");grid.innerHTML="";
@@ -566,6 +612,7 @@ function wire(){
   $("#again").onclick=()=>openTool(current);
   $("#edit").onclick=()=>{resToken++;showStage("work");};
   $("#go").onclick=runTool;
+  $("#cancel").onclick=()=>{RUN.cancel=true;$("#cancel").disabled=true;setStatus("Membatalkan…");};
   $("#vClose").onclick=closeViewer;$("#vPrev").onclick=()=>stepViewer(-1);$("#vNext").onclick=()=>stepViewer(1);
   $("#vBody").addEventListener("click",e=>{if(e.target.id==="vBody"||e.target.id==="vCanvas")closeViewer();});
   document.addEventListener("keydown",e=>{if(!V.o)return;if(e.key==="Escape")closeViewer();else if(e.key==="ArrowLeft")stepViewer(-1);else if(e.key==="ArrowRight")stepViewer(1);});
