@@ -1,8 +1,11 @@
-# Pushing a tag like v2.0.0 builds the offline ZIPs and attaches them to a GitHub Release.
+# Builds the offline ZIPs and attaches them to a GitHub Release. Runs when a tag like v2.0.0
+# is pushed, or when a release is published from the Releases page on github.com.
 name: Release
 on:
   push:
     tags: ["v*"]
+  release:
+    types: [published]
 permissions:
   contents: write
 jobs:
@@ -26,6 +29,7 @@ jobs:
           ls -la release
       - uses: softprops/action-gh-release@v2
         with:
+          overwrite_files: true
           files: release/*.zip
           body: |
             **Cara memakai versi offline**
