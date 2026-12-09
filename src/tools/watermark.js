@@ -1,4 +1,4 @@
-"use strict";
+import {$,PL,PV_HTML,baseName,fontFor,hexToRgb,items,loadPdfLib,packResults,pdfBlob,progress,startTool,toUser,visualBox} from "../lib/common.js";
 function readWm(){
   const text=$("#o_wt").value.trim();if(!text) throw new Error("Isi teks watermark.");
   return {text,size:+$("#o_ws").value||60,color:hexToRgb($("#o_wc").value),op:+$("#o_wo").value/100,ang:+$("#o_wa").value,tile:$("#o_wp").value==="tile"};

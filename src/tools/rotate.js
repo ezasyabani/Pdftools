@@ -1,4 +1,4 @@
-"use strict";
+import {$,PL,baseName,items,loadPdfLib,packResults,pdfBlob,progress,startTool} from "../lib/common.js";
 startTool({id:"rotate",name:"Putar PDF",desc:"Putar semua halaman sekaligus. Bisa untuk banyak file.",
   accept:"pdf",multiple:true,action:"Putar PDF",
   opts:()=>`<div class="field seg">

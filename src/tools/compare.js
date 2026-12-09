@@ -1,4 +1,4 @@
-"use strict";
+import {$,diffWords,el,items,jsDoc,openViewer,progress,renderPage,setStatus,sleep,startTool} from "../lib/common.js";
 /* Bandingkan PDF: word-level text diff + pixel diff, page by page. */
 
 async function pageWords(doc,i){
@@ -7,39 +7,8 @@ async function pageWords(doc,i){
   return tc.items.map(it=>it.str||"").join(" ").split(/\s+/).filter(Boolean);
 }
 // Word diff (Myers O((n+m)·D)): list of [op, word]; " " same, "-" only in A (removed), "+" only in B (added)
-function diffWords(a,b,maxD=2500){
-  let p=0;while(p<a.length&&p<b.length&&a[p]===b[p])p++;
-  let s=0;while(s<a.length-p&&s<b.length-p&&a[a.length-1-s]===b[b.length-1-s])s++;
-  const A=a.slice(p,a.length-s),B=b.slice(p,b.length-s);
-  const head=a.slice(0,p).map(w=>[" ",w]),tail=a.slice(a.length-s).map(w=>[" ",w]);
-  const mid=myers(A,B,maxD)||[...A.map(w=>["-",w]),...B.map(w=>["+",w])]; // too different: show as replaced
-  return [...head,...mid,...tail];
-}
-function myers(A,B,maxD){
-  const n=A.length,m=B.length;if(!n)return B.map(w=>["+",w]);if(!m)return A.map(w=>["-",w]);
-  const max=n+m,off=max+1;const v=new Int32Array(2*max+3);const trace=[];
-  for(let d=0;d<=Math.min(max,maxD);d++){
-    trace.push(v.slice(off-d-1,off+d+2)); // state before step d, for k in [-d-1, d+1]
-    for(let k=-d;k<=d;k+=2){
-      let x=(k===-d||(k!==d&&v[off+k-1]<v[off+k+1]))?v[off+k+1]:v[off+k-1]+1;let y=x-k;
-      while(x<n&&y<m&&A[x]===B[y]){x++;y++;}
-      v[off+k]=x;
-      if(x>=n&&y>=m){ // walk back through the trace
-        const ops=[];let cx=n,cy=m;
-        for(let dd=d;dd>=0;dd--){
-          const t=trace[dd],get=kk=>t[kk+dd+1],kk=cx-cy;
-          const pk=(kk===-dd||(kk!==dd&&get(kk-1)<get(kk+1)))?kk+1:kk-1;
-          const px=get(pk),py=px-pk;
-          while(cx>px&&cy>py){ops.push([" ",A[cx-1]]);cx--;cy--;}
-          if(dd>0){if(cx===px)ops.push(["+",B[cy-1]]);else ops.push(["-",A[cx-1]]);}
-          cx=px;cy=py;
-        }
-        return ops.reverse();
-      }
-    }
-  }
-  return null;
-}
+
+
 function diffView(ops){ // show changes with a little context; collapse long unchanged runs
   const box=el("div",{class:"diffText"});const CTX=8;let k=0;
   while(k<ops.length){

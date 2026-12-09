@@ -1,4 +1,4 @@
-"use strict";
+import {$,PL,baseName,el,fontFor,items,loadPdfLib,openViewer,pdfBlob,progress,setStatus,startTool} from "../lib/common.js";
 /* Isi Formulir: fills the fields of an AcroForm PDF with pdf-lib. */
 let formFields=[]; // [{name,kind,options,multi}]
 

@@ -31,7 +31,9 @@ write("lib/pdf.min.js", fs.readFileSync(nm("pdfjs-dist/build/pdf.min.js")));
 // (browsers refuse to start workers from file:// pages).
 write("lib/pdf-worker.js",
   "window.PDFJS_WORKER_CODE=" + JSON.stringify(fs.readFileSync(nm("pdfjs-dist/build/pdf.worker.min.js"), "utf8")) + ";\n");
-for (const f of fs.readdirSync(r("src/lib"))) write("lib/" + f, fs.readFileSync(r("src/lib", f)));
+// plain (non-module) files shared by every page; the rest of src/lib is bundled into each tool page
+for (const f of ["style.css", "pwa.js"]) write("lib/" + f, fs.readFileSync(r("src/lib", f)));
+const esbuild = require("esbuild");
 for (const f of fs.readdirSync(r("src/icons"))) write("icons/" + f, fs.readFileSync(r("src/icons", f)));
 
 /* ---- extras loaded only when needed (cached on first use by the offline app) ---- */
@@ -46,13 +48,15 @@ for (const t of TOOLS) {
   const src = r("src/tools", t.id + ".js");
   if (!fs.existsSync(src)) { console.warn("skip (no source):", t.id); continue; }
   const meta = { id: t.id, slug: t.slug, name: t.name, desc: t.desc };
-  const extra = (t.extraScripts || []).map((s) => `<script src="${s}"></script>\n`).join("");
   const html = tpl
     .replace(/{{NAME}}/g, esc(t.name)).replace(/{{DESC}}/g, esc(t.desc))
-    .replace("{{EXTRA}}", extra).replace("{{META}}", JSON.stringify(meta).replace(/</g, "\\u003c"))
+    .replace("{{META}}", JSON.stringify(meta).replace(/</g, "\\u003c"))
     .replace("{{SLUG}}", t.slug);
   write(`alat/${t.slug}.html`, html);
-  write(`alat/${t.slug}.js`, fs.readFileSync(src));
+  // ES modules -> one classic script per page (works from file://, where module scripts are blocked)
+  const out = esbuild.buildSync({ entryPoints: [src], bundle: true, format: "iife", minify: true, target: "es2020",
+    write: false, logLevel: "error", legalComments: "none" });
+  write(`alat/${t.slug}.js`, out.outputFiles[0].text);
   built.push(t);
 }
 
@@ -71,8 +75,7 @@ write("index.html", fs.readFileSync(r("src/pages/index.html"), "utf8")
 
 /* ---- optional OCR pack ---- */
 let ocr = false;
-if (fs.existsSync(nm("tesseract-wasm")) && fs.existsSync(nm("esbuild"))) {
-  const esbuild = require("esbuild");
+if (fs.existsSync(nm("tesseract-wasm"))) {
   const out = esbuild.buildSync({
     entryPoints: [r("src/ocr/worker-entry.js")], bundle: true, format: "iife", minify: true,
     platform: "browser", write: false, define: { "import.meta.url": '"http://localhost/"' }, logLevel: "error",

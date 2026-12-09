@@ -1,4 +1,4 @@
-"use strict";
+import {$,PL,baseName,embedImage,items,pdfBlob,progress,startTool} from "../lib/common.js";
 startTool({id:"img2pdf",name:"Gambar ke PDF",desc:"Ubah foto JPG, PNG, dan lainnya menjadi satu file PDF.",
   accept:"image",multiple:true,reorder:true,action:"Buat PDF",
   opts:()=>`<div class="field"><label class="l">Ukuran halaman</label><select id="o_size">

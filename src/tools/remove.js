@@ -1,4 +1,4 @@
-"use strict";
+import {$,baseName,items,loadPdfLib,parseRanges,pdfBlob,rangesToIdx,reorderPages,startTool} from "../lib/common.js";
 startTool({id:"remove",name:"Hapus Halaman",desc:"Buang halaman yang tidak diperlukan dari PDF.",
   accept:"pdf",multiple:false,pageGrid:true,selInput:"#o_del",selDeletes:true,action:"Hapus halaman",
   opts:()=>`<div class="field"><label class="l">Halaman yang dihapus</label><input type="text" id="o_del" placeholder="contoh: 2, 5-7">

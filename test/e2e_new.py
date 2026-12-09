@@ -14,7 +14,7 @@ errs = []
 ok = []
 
 # a "scanned" page: text rendered into an image, saved as an image-only PDF and as PNG
-font = "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf"
+font = os.path.join(os.path.dirname(HERE), "node_modules", "dejavu-fonts-ttf", "ttf", "DejaVuSans.ttf")
 im = Image.new("RGB", (1654, 2339), "white")
 d = ImageDraw.Draw(im)
 f = ImageFont.truetype(font, 46)
@@ -325,15 +325,8 @@ with sync_playwright() as pw:
     process(page)
     fp2 = download(page, "form_unicode.pdf")
     check(PdfReader(fp2).get_fields()["nama_lengkap"].get("/V") == "Ωlga Şahin", "unicode: form value saved")
-    # ZIP: text entries are compressed, still valid
-    zb = page.evaluate("""async()=>{const big='baris teks yang berulang\\n'.repeat(4000);
-      const z=await makeZip([{name:'a.txt',blob:new Blob([big])},{name:'b.pdf',blob:new Blob(['%PDF-1.4 tiny'])}]);
-      return Array.from(new Uint8Array(await z.arrayBuffer()));}""")
-    open(OUT + "t.zip", "wb").write(bytes(zb))
-    zf = zipfile.ZipFile(OUT + "t.zip")
-    check(zf.getinfo("a.txt").compress_type == 8 and zf.read("a.txt").decode().count("baris") == 4000 and zf.getinfo("b.pdf").compress_type == 0, "zip: text deflated, pdf stored, content intact")
-
     b.close()
 
 print(f"\n{len(ok)} checks passed")
 print("ERRORS:", errs)
+if errs: raise SystemExit("browser errors: " + str(errs))

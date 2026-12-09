@@ -1,4 +1,4 @@
-"use strict";
+import {$,PL,baseName,items,loadPdfLib,pages,pdfBlob,renderPageGrid,reorderPages,startTool} from "../lib/common.js";
 startTool({id:"organize",name:"Atur Halaman",desc:"Lihat semua halaman, lalu urutkan ulang, putar, atau hapus halaman tertentu.",
   accept:"pdf",multiple:false,pageGrid:true,organize:true,action:"Simpan perubahan",
   opts:()=>`<div class="help">Seret halaman untuk mengubah urutan. Tombol ↻ memutar halaman, ✕ menandai halaman untuk dihapus (klik lagi untuk membatalkan). Klik gambar halaman untuk memperbesar.</div>

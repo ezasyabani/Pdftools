@@ -1,4 +1,4 @@
-"use strict";
+import {$,baseName,items,jsDoc,linesToText,parseRanges,progress,rangesToIdx,startTool} from "../lib/common.js";
 /* PDF ke Teks: extracts text with PDF.js and rebuilds lines, paragraphs and (for Markdown) headings. */
 
 async function pageLines(page){
@@ -20,28 +20,7 @@ async function pageLines(page){
   return lines;
 }
 
-function linesToText(lines,md,median){
-  const out=[];let para=[];
-  const flush=()=>{if(!para.length)return;
-    if(md){let s="";for(const l of para){if(s.endsWith("-")&&/^[a-z]/.test(l))s=s.slice(0,-1)+l;else s+=(s?" ":"")+l;}out.push(s);}
-    else out.push(para.join("\n"));
-    para=[];};
-  for(let i=0;i<lines.length;i++){
-    const l=lines[i],prev=lines[i-1];
-    const gap=prev?prev.y-l.y:0;
-    const big=l.size>=median*1.75,mid=l.size>=median*1.18;
-    if(md&&(big||mid)&&l.text.length<140){flush();out.push((big?"# ":"## ")+l.text);continue;}
-    if(prev&&(gap>Math.max(l.size,prev.size)*1.75||gap<-2)) flush();
-    let t=l.text;
-    if(md&&/^[•●▪◦·\-–]\s*/.test(t)){flush();out.push("- "+t.replace(/^[•●▪◦·\-–]\s*/,""));continue;}
-    if(md&&/^\d{1,3}[.)]\s+/.test(t)){flush();out.push(t.replace(/^(\d{1,3})[.)]\s+/,"$1. "));continue;}
-    para.push(t);
-  }
-  flush();
-  if(!md) return out.join("\n\n");
-  const isItem=t=>/^(- |\d{1,3}\. )/.test(t);
-  return out.reduce((acc,t,k)=>acc+(k?(isItem(t)&&isItem(out[k-1])?"\n":"\n\n"):"")+t,"");
-}
+
 
 startTool({
   accept:"pdf",multiple:false,action:"Ambil teks",

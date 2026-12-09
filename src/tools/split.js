@@ -1,4 +1,4 @@
-"use strict";
+import {$,PL,baseName,copyInfo,items,loadPdfLib,packResults,pages,parseRanges,pdfBlob,progress,rangesToIdx,renderPageGrid,startTool,textToSel} from "../lib/common.js";
 startTool({id:"split",name:"Pisah PDF",desc:"Pisahkan halaman menjadi beberapa file, atau ambil halaman tertentu saja.",
   accept:"pdf",multiple:false,pageGrid:true,selInput:"#o_ranges",action:"Pisahkan PDF",
   opts:()=>`

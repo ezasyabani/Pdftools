@@ -1,4 +1,4 @@
-"use strict";
+import {$,baseName,encodeCanvas,items,jsDoc,packResults,parseRanges,progress,rangesToIdx,renderPage,startTool} from "../lib/common.js";
 startTool({id:"pdf2img",name:"PDF ke Gambar",desc:"Simpan setiap halaman PDF sebagai gambar JPG atau PNG.",
   accept:"pdf",multiple:false,action:"Ubah ke gambar",
   opts:()=>`<div class="field"><label class="l">Format</label><select id="o_fmt"><option value="jpg">JPG</option><option value="png">PNG</option></select></div>

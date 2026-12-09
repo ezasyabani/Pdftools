@@ -1,4 +1,4 @@
-"use strict";
+import {$,PL,b64ToBytes,baseName,el,embedImage,isPdf,items,jsDoc,loadImage,loadPdfLib,loadScript,pages,pdfBlob,progress,renderPage,setStatus,showProgress,startTool,toUser,visualBox,winAnsiText,wordsToText} from "../lib/common.js";
 /* OCR: recognizes text with Tesseract (WebAssembly, runs in a worker) and either adds an invisible
    text layer to the PDF (so it can be searched and copied) or exports plain text.
    The engine and language data live in ../ocr/ and are loaded only when needed. */
@@ -48,7 +48,7 @@ function ocrImage(w,imageData,onProgress){
   });
 }
 function canvasData(c){return c.getContext("2d").getImageData(0,0,c.width,c.height);}
-function winAnsiText(t){return t.replace(/[‘’]/g,"'").replace(/[“”]/g,'"').replace(/[–—]/g,"-").replace(/[^\x20-\x7E -ÿ€]/g,"");}
+
 
 /* invisible, selectable text over each recognized word */
 function addTextLayer(page,font,words,pxToPt){
@@ -68,20 +68,7 @@ function addTextLayer(page,font,words,pxToPt){
   ops.push(PL.endText(),PL.popGraphicsState());
   page.pushOperators(...ops);
 }
-function wordsToText(words){
-  const lines=[];let cur=null,lastBottom=null,lastH=0;
-  for(const wd of words){
-    const t=(wd.text||"").trim();if(!t) continue;
-    if(!cur||(wd.flags&1)){
-      if(cur) lines.push(cur.join(" "));
-      if(lastBottom!==null&&wd.rect.top-lastBottom>lastH*0.9) lines.push("");
-      cur=[];
-    }
-    cur.push(t);lastBottom=wd.rect.bottom;lastH=wd.rect.bottom-wd.rect.top;
-  }
-  if(cur) lines.push(cur.join(" "));
-  return lines.join("\n");
-}
+
 
 startTool({
   accept:"any",multiple:true,reorder:true,action:"Jalankan OCR",

@@ -53,43 +53,38 @@ Fitur yang ada di semua alat:
 
 ```
 src/
-  pages/index.html, tool.html, sw.js   template halaman utama, halaman alat, dan service worker
-  lib/common.js                        kode bersama (penampil, pratinjau, ZIP, alur proses)
-  lib/editor.js                        editor untuk Edit PDF, Tanda Tangan, dan Sensor
+  lib/core.mjs        fungsi murni tanpa DOM: rentang halaman, ZIP, diff, pemetaan rotasi, dll. (diuji unit test)
+  lib/common.js       kerangka halaman alat: berkas, penampil, pratinjau, proses, hasil
+  lib/editor.js       editor untuk Edit PDF, Tanda Tangan, dan Sensor
+  lib/pwa.js          notifikasi dan service worker (skrip biasa, dipakai semua halaman)
   lib/style.css
-  tools/registry.js                    daftar alat (nama, ikon, kelompok, nama halaman)
-  tools/<alat>.js                      kode tiap alat
-  ocr/worker-entry.js                  mesin OCR (Tesseract WebAssembly)
-  icons/
-build.js                               merakit semuanya ke dist/
+  tools/registry.js   daftar alat (nama, ikon, kelompok, nama halaman)
+  tools/<alat>.js     kode tiap alat (modul ES)
+  pages/              template index.html, tool.html, sw.js
+  ocr/worker-entry.js mesin OCR (Tesseract WebAssembly)
+build.js              merakit semuanya ke dist/ dengan esbuild
+test/unit/            unit test (node --test)
+test/*.py             tes end-to-end di Chromium (offline, file:// dan http)
 ```
 
-Hasil build (`dist/`):
-
-```
-index.html
-alat/<nama-alat>.html + .js
-lib/        pdf-lib, PDF.js, dan kode bersama (dipakai semua alat, tidak digandakan)
-ocr/        paket OCR (opsional), dimuat hanya saat alat OCR dipakai
-manifest.webmanifest, sw.js, icons/    untuk aplikasi yang bisa di-install
-```
-
-Semua pustaka dimuat dengan `<script src>` biasa, dan *worker* dijalankan dari blob. Dengan cara ini, versi folder tetap berjalan saat dibuka langsung dari `file://`.
+Kode ditulis sebagai modul ES. `build.js` membundel tiap alat menjadi satu skrip biasa (`dist/alat/<alat>.js`), karena browser tidak mengizinkan modul ES di halaman yang dibuka dari `file://`. Pustaka besar dimuat dengan `<script src>`, sedangkan *worker* dijalankan dari blob. Berkas yang hanya dipakai sesekali, yaitu paket OCR (`dist/ocr/`) dan font Unicode (`dist/extra/`), baru dimuat saat dibutuhkan.
 
 ## Untuk pengembang
 
 ```bash
 npm install
-npm run build    # menghasilkan dist/
-npm run serve    # membuka dist/ di http://localhost:8000
-npm test         # tes otomatis semua alat (butuh Python, Playwright, Pillow, pypdf, poppler-utils)
+npm run test:unit   # unit test, cepat (tanpa browser)
+npm run build       # menghasilkan dist/
+npm run serve       # membuka dist/ di http://localhost:8000
+npm test            # unit test + build + semua tes end-to-end
 ```
 
-Rilis ZIP dibuat otomatis oleh GitHub Actions setiap kali ada tag baru, misalnya `git tag v2.0.1 && git push --tags`. Situs GitHub Pages diperbarui otomatis setiap ada push ke `main`.
+Tes end-to-end membutuhkan Python, Playwright (Chromium), Pillow, pypdf, dan poppler-utils. GitHub Actions menjalankan semua tes setiap ada push. Situs Pages hanya diperbarui kalau semua tes lolos. Rilis ZIP dibuat otomatis saat rilis diterbitkan dari halaman Releases.
 
 ## Pustaka pihak ketiga
 
 - [@cantoo/pdf-lib](https://github.com/cantoo-scribe/pdf-lib): lisensi MIT
 - [PDF.js](https://github.com/mozilla/pdf.js): lisensi Apache-2.0
+- [@cantoo/fontkit](https://github.com/cantoo-scribe/fontkit) dan [DejaVu Sans](https://dejavu-fonts.github.io/): lisensi MIT dan lisensi bebas DejaVu (untuk huruf di luar Latin Barat)
 - [tesseract-wasm](https://github.com/robertknight/tesseract-wasm) dan [Tesseract](https://github.com/tesseract-ocr/tesseract): lisensi BSD-2 dan Apache-2.0
 - Data bahasa Tesseract ([tessdata](https://github.com/tesseract-ocr/tessdata_best)): lisensi Apache-2.0

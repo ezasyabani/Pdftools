@@ -1,4 +1,4 @@
-"use strict";
+import {$,PL,baseName,blobBytes,encodeCanvas,fmtSize,items,jsDoc,loadPdfLib,packResults,pdfBlob,progress,pruneUnreachable,renderPage,startTool,unpredictPng} from "../lib/common.js";
 /* Kompres PDF.
    Default: shrink only the images inside the PDF (lower resolution + JPEG), so text and vector
    graphics stay sharp and selectable. Optional "extreme" mode turns every page into an image. */
@@ -17,20 +17,7 @@ function colorKind(cs,ctx){ // "rgb" | "gray" | null (unsupported color space)
   return null;
 }
 async function inflate(bytes){const st=new Blob([bytes]).stream().pipeThrough(new DecompressionStream("deflate"));return new Uint8Array(await new Response(st).arrayBuffer());}
-function unpredictPng(data,w,ch){ // undo PNG row filters (Predictor >= 10): each row = 1 filter byte + w*ch bytes
-  const row=w*ch,rows=Math.floor(data.length/(row+1)),out=new Uint8Array(row*rows);let prev=new Uint8Array(row);
-  for(let y=0;y<rows;y++){
-    let i=y*(row+1);const f=data[i++];const cur=out.subarray(y*row,(y+1)*row);
-    for(let x=0;x<row;x++){
-      const a=x>=ch?cur[x-ch]:0,b=prev[x],c=x>=ch?prev[x-ch]:0;let v=data[i++];
-      if(f===1)v+=a;else if(f===2)v+=b;else if(f===3)v+=(a+b)>>1;
-      else if(f===4){const p=a+b-c,pa=Math.abs(p-a),pb=Math.abs(p-b),pc=Math.abs(p-c);v+=(pa<=pb&&pa<=pc)?a:(pb<=pc?b:c);}
-      cur[x]=v&255;
-    }
-    prev=cur;
-  }
-  return out;
-}
+
 async function decodeImage(obj,ctx){ // -> ImageBitmap/canvas source, or null when not supported
   const d=obj.dict;const filter=ctx.lookup(d.get(N("Filter")));
   if(d.get(N("ImageMask"))===PL.PDFBool.True||d.get(N("Decode"))||d.get(N("Mask"))instanceof PL.PDFArray) return null;

@@ -1,4 +1,4 @@
-"use strict";
+import {$,baseName,current,el,items,jsDoc,loadPdfLib,pages,pdfBlob,renderPage,setStatus,startTool} from "../lib/common.js";
 /* Potong (Crop): drag a box over the page; the box is kept as fractions of the visible page
    so it can be applied to every page, then written as CropBox + MediaBox. */
 const CR={doc:null,page:0,n:0,box:{l:.05,t:.05,r:.95,b:.95},sizes:[],token:0};

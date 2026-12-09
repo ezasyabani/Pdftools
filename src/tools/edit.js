@@ -1,4 +1,5 @@
-"use strict";
+import {$,baseName,items,pdfBlob,startTool} from "../lib/common.js";
+import {Editor} from "../lib/editor.js";
 Editor.configure({
   tools:["select","text","image","rect","whiteout","draw","sign","date"],
   hint:"Pilih alat di atas halaman: <b>Teks</b> lalu klik di halaman, <b>Kotak</b>/<b>Tutup putih</b>/<b>Coretan</b> lalu seret. Klik objek untuk mengubah atau memindahkannya.",

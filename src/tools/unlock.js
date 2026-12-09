@@ -1,4 +1,4 @@
-"use strict";
+import {$,PL,baseName,current,items,pdfBlob,pruneUnreachable,startTool} from "../lib/common.js";
 startTool({id:"unlock",name:"Buka Kunci PDF",desc:"Hapus password dari PDF milik Anda (Anda perlu tahu password-nya).",
   accept:"pdf",multiple:false,action:"Buka kunci",
   opts:()=>`<div class="field"><label class="l">Password PDF</label><input type="password" id="o_up" autocomplete="current-password"></div>

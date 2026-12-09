@@ -1,4 +1,5 @@
-"use strict";
+import {$,baseName,items,pdfBlob,startTool} from "../lib/common.js";
+import {Editor} from "../lib/editor.js";
 Editor.configure({
   tools:["select","redact"],
   hint:"Pilih <b>Kotak sensor</b>, lalu seret di atas bagian yang ingin dihitamkan. Atau cari kata di bawah untuk menandai semuanya sekaligus.",

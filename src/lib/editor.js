@@ -1,8 +1,8 @@
-"use strict";
+import {$,PL,V,blobBytes,canvasBlob,el,embedUnicodeFont,encodeCanvas,fitsStandardFont,items,jpegOrientation,jsDoc,loadImage,loadPdfLib,pages,progress,renderPage,setStatus,toUser,toast,uid,unicodeFontBytes,visualBox} from "./common.js";
 /* PDF Lokal editor: places text, images, signatures, boxes and pen strokes on top of PDF pages.
    Used by Edit PDF, Tanda Tangan and Sensor. Object coordinates are PDF points of the page
    as displayed (origin top-left), so they map straight onto toUser() when saving. */
-const Editor=(()=>{
+export const Editor=(()=>{
   const FONTS={
     Helvetica:{css:"Helvetica, Arial, sans-serif",base:.945,std:["Helvetica","HelveticaBold"]},
     Times:{css:"'Times New Roman', Times, serif",base:.937,std:["TimesRoman","TimesRomanBold"]},

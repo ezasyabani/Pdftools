@@ -1,10 +1,6 @@
-"use strict";
+import {$,PL,PV_HTML,baseName,fontFor,items,loadPdfLib,numberText,packResults,pdfBlob,progress,startTool,toUser,visualBox} from "../lib/common.js";
 function readNum(){return {pos:$("#o_np").value,fmt:$("#o_nf").value,start:+$("#o_ns").value||1,size:+$("#o_nz").value||11,skip:$("#o_nskip").checked};}
-function numberText(i,count,o){ // i = 0-based page index, count = page count
-  if(o.skip&&i===0) return null;
-  const total=count-(o.skip?1:0)+o.start-1;
-  return o.fmt.replace("{n}",i-(o.skip?1:0)+o.start).replace("{t}",total);
-}
+
 function drawNumber(p,txt,o,font){
   const {vw,vh,r}=visualBox(p);const m=Math.max(24,Math.min(vw,vh)*0.045);const w=font.widthOfTextAtSize(txt,o.size);
   const vx=o.pos[1]==="c"?(vw-w)/2:o.pos[1]==="r"?vw-m-w:m;

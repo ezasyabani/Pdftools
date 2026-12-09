@@ -1,4 +1,4 @@
-"use strict";
+import {$,PL,copyInfo,items,loadPdfLib,pdfBlob,progress,startTool} from "../lib/common.js";
 startTool({id:"merge",name:"Gabung PDF",desc:"Satukan beberapa PDF menjadi satu file, dengan urutan yang Anda tentukan.",
   accept:"pdf",multiple:true,reorder:true,min:2,action:"Gabungkan PDF",
   opts:()=>`<div class="help" style="margin-bottom:12px">Seret kartu file untuk mengubah urutan. File paling kiri akan menjadi bagian awal. Klik thumbnail untuk melihat isinya.</div>`,

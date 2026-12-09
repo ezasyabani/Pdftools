@@ -1,15 +1,16 @@
-"use strict";
+import {fmtSize,baseName,parseRanges,rangesToIdx,WINANSI_RE,fitsStandardFont,CRC_T,crc32,deflateRaw,makeZip,uniqueNames,jpegOrientation,diffWords,myers,wordsToText,winAnsiText,linesToText,unpredictPng,numberText,mapVisual} from "./core.mjs";
+export * from "./core.mjs";
 /* PDF Lokal — shared code for every tool page.
    Pages load: pdf-lib.min.js, pdf.min.js, pdf-worker.js (sets PDFJS_WORKER_CODE), this file, then the tool script. */
-function b64ToBytes(b64){const s=atob(b64);const u=new Uint8Array(s.length);for(let i=0;i<s.length;i++)u[i]=s.charCodeAt(i);return u;}
+export function b64ToBytes(b64){const s=atob(b64);const u=new Uint8Array(s.length);for(let i=0;i<s.length;i++)u[i]=s.charCodeAt(i);return u;}
 /* load an extra script on demand (works from file:// too) */
-const _loaded={};
-function loadScript(src){
+export const _loaded={};
+export function loadScript(src){
   if(_loaded[src]) return _loaded[src];
   return _loaded[src]=new Promise((res,rej)=>{const s=document.createElement("script");s.src=src;s.onload=res;s.onerror=()=>{delete _loaded[src];rej(new Error("Gagal memuat "+src));};document.head.appendChild(s);});
 }
-let PL, pdfjs;
-function bootLibs(){
+export let PL, pdfjs;
+export function bootLibs(){
   PL=window.PDFLib; pdfjs=window.pdfjsLib;
   if(!PL||!pdfjs||!window.PDFJS_WORKER_CODE) throw new Error("Pustaka PDF tidak lengkap. Pastikan folder lib/ ada di samping folder alat/.");
   // Hand PDF.js a ready worker: given only a URL, it refuses blob workers on file:// pages
@@ -19,34 +20,18 @@ function bootLibs(){
 }
 
 /* ---------------- Helpers ---------------- */
-const $=s=>document.querySelector(s);
-const el=(tag,attrs={},...kids)=>{const e=document.createElement(tag);for(const[k,v]of Object.entries(attrs)){if(k==="class")e.className=v;else if(k==="html")e.innerHTML=v;else if(k.startsWith("on"))e.addEventListener(k.slice(2),v);else e.setAttribute(k,v);}for(const k of kids)if(k!=null)e.append(k);return e;};
-const fmtSize=b=>b<1024?b+" B":b<1048576?(b/1024).toFixed(0)+" KB":(b/1048576).toFixed(1)+" MB";
-const baseName=n=>n.replace(/\.[^.]+$/,"");
-const sleep=ms=>new Promise(r=>setTimeout(r,ms));
-const isPdf=f=>f.type==="application/pdf"||/\.pdf$/i.test(f.name);
-const isImg=f=>/^image\//.test(f.type)||/\.(jpe?g|png|gif|bmp|webp)$/i.test(f.name);
+export const $=s=>document.querySelector(s);
+export const el=(tag,attrs={},...kids)=>{const e=document.createElement(tag);for(const[k,v]of Object.entries(attrs)){if(k==="class")e.className=v;else if(k==="html")e.innerHTML=v;else if(k.startsWith("on"))e.addEventListener(k.slice(2),v);else e.setAttribute(k,v);}for(const k of kids)if(k!=null)e.append(k);return e;};
 
-function parseRanges(str,total){
-  // "1-3, 5, 8-" -> [[1,3],[5,5],[8,total]] (1-based, validated)
-  const out=[];
-  const parts=str.split(/[,;]+/).map(s=>s.trim()).filter(Boolean);
-  if(!parts.length) throw new Error("Isi nomor halaman terlebih dahulu.");
-  for(const p of parts){
-    const m=p.match(/^(\d*)\s*-\s*(\d*)$/);
-    let a,b;
-    if(m){a=m[1]?+m[1]:1;b=m[2]?+m[2]:total;}
-    else if(/^\d+$/.test(p)){a=b=+p;}
-    else throw new Error(`Format "${p}" tidak dikenali. Contoh: 1-3, 5, 8-10`);
-    if(a<1||b<1||a>total||b>total) throw new Error(`Halaman "${p}" di luar jangkauan (dokumen punya ${total} halaman).`);
-    if(a>b)[a,b]=[b,a];
-    out.push([a,b]);
-  }
-  return out;
-}
-const rangesToIdx=r=>{const s=[];for(const[a,b]of r)for(let i=a;i<=b;i++)s.push(i-1);return s;};
 
-async function loadPdfLib(bytes,password){
+export const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+export const isPdf=f=>f.type==="application/pdf"||/\.pdf$/i.test(f.name);
+export const isImg=f=>/^image\//.test(f.type)||/\.(jpe?g|png|gif|bmp|webp)$/i.test(f.name);
+
+
+
+
+export async function loadPdfLib(bytes,password){
   try{
     return await PL.PDFDocument.load(bytes,password?{password}:{});
   }catch(e){
@@ -55,7 +40,7 @@ async function loadPdfLib(bytes,password){
     throw new Error("File PDF tidak bisa dibaca (mungkin rusak).");
   }
 }
-async function loadPdfJs(bytes,password){
+export async function loadPdfJs(bytes,password){
   const task=pdfjs.getDocument({data:bytes.slice(0),password:password||undefined,isEvalSupported:false});
   try{return await task.promise;}
   catch(e){
@@ -64,29 +49,29 @@ async function loadPdfJs(bytes,password){
   }
 }
 /* Unicode text (letters outside Western Latin): DejaVu Sans + fontkit, loaded on first need */
-let _uni=null;
-function unicodeFontBytes(){
+export let _uni=null;
+export function unicodeFontBytes(){
   if(!_uni){_uni=(async()=>{await loadScript("../extra/fontkit.min.js");await loadScript("../extra/font-unicode.js");return b64ToBytes(window.PDFLOKAL_UNICODE_FONT);})();
     _uni.catch(()=>{_uni=null;});}
   return _uni;
 }
-async function embedUnicodeFont(doc){
+export async function embedUnicodeFont(doc){
   let bytes;try{bytes=await unicodeFontBytes();}catch(e){throw new Error("Font Unicode belum tersedia (folder \"extra\" tidak ditemukan). Hapus huruf khusus atau pakai versi lengkap.");}
   doc.registerFontkit(window.fontkit.default||window.fontkit);return doc.embedFont(bytes,{subset:true});
 }
 // characters the 14 standard PDF fonts can write (WinAnsi); anything else needs the Unicode font
-const WINANSI_RE=/^[\t\n\r\x20-\x7E\xA0-\xFF€‚ƒ„…†‡ˆ‰Š‹ŒŽ‘’“”•–—˜™š›œžŸ]*$/;
-function fitsStandardFont(font,text){return WINANSI_RE.test(text||"");}
+
+
 // standard font when it can write the text, otherwise the Unicode font
-async function fontFor(doc,text,std){const f=await doc.embedFont(std);return fitsStandardFont(f,text)?f:embedUnicodeFont(doc);}
+export async function fontFor(doc,text,std){const f=await doc.embedFont(std);return fitsStandardFont(f,text)?f:embedUnicodeFont(doc);}
 
 /* one PDF.js document per input file, shared by thumbnails, page grids, viewer and tools */
-function jsDoc(it){if(!it._js){it._js=loadPdfJs(it.bytes);it._js.catch(()=>{});}return it._js;}
-function releaseItems(list){for(const it of list)if(it&&it._js){it._js.then(d=>d.destroy()).catch(()=>{});it._js=null;}}
+export function jsDoc(it){if(!it._js){it._js=loadPdfJs(it.bytes);it._js.catch(()=>{});}return it._js;}
+export function releaseItems(list){for(const it of list)if(it&&it._js){it._js.then(d=>d.destroy()).catch(()=>{});it._js=null;}}
 
 /* JPEG/PNG encoding off the main thread (OffscreenCanvas worker), with a plain fallback */
-let _encW=null,_encSeq=0;const _encJobs=new Map();
-function _encoder(){
+export let _encW=null,_encSeq=0;const _encJobs=new Map();
+export function _encoder(){
   if(_encW!==null) return _encW;
   try{
     if(typeof OffscreenCanvas==="undefined"||!OffscreenCanvas.prototype.convertToBlob||typeof createImageBitmap==="undefined") throw 0;
@@ -99,14 +84,14 @@ function _encoder(){
   }catch(_){_encW=false;}
   return _encW;
 }
-async function encodeCanvas(c,type,q){
+export async function encodeCanvas(c,type,q){
   const w=_encoder();if(!w) return canvasBlob(c,type,q);
   const bmp=await createImageBitmap(c);const id=++_encSeq;
   return new Promise((res,rej)=>{_encJobs.set(id,{res,rej,retry:()=>canvasBlob(c,type,q).then(res,rej)});w.postMessage({id,bmp,type,q},[bmp]);});
 }
-const blobBytes=async b=>new Uint8Array(await b.arrayBuffer());
+export const blobBytes=async b=>new Uint8Array(await b.arrayBuffer());
 
-async function renderPage(doc,num,scale,canvas){
+export async function renderPage(doc,num,scale,canvas){
   const page=await doc.getPage(num);
   const vp=page.getViewport({scale});
   canvas=canvas||document.createElement("canvas");
@@ -118,96 +103,49 @@ async function renderPage(doc,num,scale,canvas){
   page.cleanup();
   return {canvas,width:base.width,height:base.height};
 }
-const canvasBlob=(c,type,q)=>new Promise(r=>c.toBlob(r,type,q));
-const pdfBlob=bytes=>new Blob([bytes],{type:"application/pdf"});
+export const canvasBlob=(c,type,q)=>new Promise(r=>c.toBlob(r,type,q));
+export const pdfBlob=bytes=>new Blob([bytes],{type:"application/pdf"});
 
 /* ---- tiny ZIP writer (store, no compression) ---- */
-const CRC_T=(()=>{const t=new Uint32Array(256);for(let n=0;n<256;n++){let c=n;for(let k=0;k<8;k++)c=c&1?0xEDB88320^(c>>>1):c>>>1;t[n]=c>>>0;}return t;})();
-function crc32(u){let c=0xFFFFFFFF;for(let i=0;i<u.length;i++)c=CRC_T[(c^u[i])&255]^(c>>>8);return(c^0xFFFFFFFF)>>>0;}
-async function deflateRaw(u){const st=new Blob([u]).stream().pipeThrough(new CompressionStream("deflate-raw"));return new Uint8Array(await new Response(st).arrayBuffer());}
-async function makeZip(entries){ // [{name, blob}] -> ZIP; text-like files are compressed, PDF/JPG/PNG are stored as-is
-  const enc=new TextEncoder();const parts=[];const central=[];let offset=0;
-  const d=new Date();const dt=((d.getFullYear()-1980)<<25)|((d.getMonth()+1)<<21)|(d.getDate()<<16)|(d.getHours()<<11)|(d.getMinutes()<<5)|(d.getSeconds()>>1);
-  const canDeflate=typeof CompressionStream!=="undefined";
-  for(const e of entries){
-    const data=new Uint8Array(await e.blob.arrayBuffer());const name=enc.encode(e.name);const crc=crc32(data);
-    let body=data,method=0;
-    if(canDeflate&&!/\.(pdf|jpe?g|png|zip|gz|webp)$/i.test(e.name)){try{const z=await deflateRaw(data);if(z.length<data.length*0.95){body=z;method=8;}}catch(_){}}
-    const h=new DataView(new ArrayBuffer(30));
-    h.setUint32(0,0x04034b50,true);h.setUint16(4,20,true);h.setUint16(6,0x0800,true);h.setUint16(8,method,true);
-    h.setUint16(10,dt&0xFFFF,true);h.setUint16(12,dt>>>16,true);h.setUint32(14,crc,true);
-    h.setUint32(18,body.length,true);h.setUint32(22,data.length,true);h.setUint16(26,name.length,true);h.setUint16(28,0,true);
-    parts.push(h.buffer,name,body);
-    const c=new DataView(new ArrayBuffer(46));
-    c.setUint32(0,0x02014b50,true);c.setUint16(4,20,true);c.setUint16(6,20,true);c.setUint16(8,0x0800,true);c.setUint16(10,method,true);
-    c.setUint16(12,dt&0xFFFF,true);c.setUint16(14,dt>>>16,true);c.setUint32(16,crc,true);c.setUint32(20,body.length,true);c.setUint32(24,data.length,true);
-    c.setUint16(28,name.length,true);c.setUint32(42,offset,true);
-    central.push(c.buffer,name);
-    offset+=30+name.length+body.length;
-  }
-  const cdSize=central.reduce((s,p)=>s+(p.byteLength??p.length),0);
-  const end=new DataView(new ArrayBuffer(22));
-  end.setUint32(0,0x06054b50,true);end.setUint16(8,entries.length,true);end.setUint16(10,entries.length,true);end.setUint32(12,cdSize,true);end.setUint32(16,offset,true);
-  return new Blob([...parts,...central,end.buffer],{type:"application/zip"});
-}
-function uniqueNames(entries){const seen={};for(const e of entries){let n=e.name,i=1;while(seen[n]){const m=e.name.match(/^(.*?)(\.[^.]+)?$/);n=`${m[1]} (${++i})${m[2]||""}`;}seen[n]=1;e.name=n;}return entries;}
-async function packResults(entries,zipName){
+
+
+
+
+
+export async function packResults(entries,zipName){
   if(entries.length===1) return {...entries[0],entries};
   return {name:zipName,blob:await makeZip(uniqueNames(entries)),entries};
 }
 
 /* ---- map visual (as displayed) coords to PDF user space, honoring /Rotate ---- */
-function visualBox(page){ // the visible area (CropBox, else MediaBox) as displayed, honoring /Rotate
+export function visualBox(page){ // the visible area (CropBox, else MediaBox) as displayed, honoring /Rotate
   const cb=page.getCropBox();const r=((page.getRotation().angle%360)+360)%360;
   return {W:cb.width,H:cb.height,x0:cb.x,y0:cb.y,r,vw:(r%180)?cb.height:cb.width,vh:(r%180)?cb.width:cb.height};
 }
-function toUser(page,vx,vy){ // visual point (origin bottom-left of the displayed page) -> PDF user space
-  const {W,H,r,x0,y0}=visualBox(page);
-  let x,y;
-  if(r===90){x=W-vy;y=vx;}else if(r===180){x=W-vx;y=H-vy;}else if(r===270){x=vy;y=H-vx;}else{x=vx;y=vy;}
-  return {x:x+x0,y:y+y0};
-}
-function hexToRgb(h){const n=parseInt(h.slice(1),16);return PL.rgb(((n>>16)&255)/255,((n>>8)&255)/255,(n&255)/255);}
+export function toUser(page,vx,vy){return mapVisual(visualBox(page),vx,vy);} // visual point -> PDF user space
+export function hexToRgb(h){const n=parseInt(h.slice(1),16);return PL.rgb(((n>>16)&255)/255,((n>>8)&255)/255,(n&255)/255);}
 
 /* ---- EXIF orientation for JPEG ---- */
-function jpegOrientation(u){
-  if(u[0]!==0xFF||u[1]!==0xD8) return 1;
-  let i=2;
-  while(i<u.length-4){
-    if(u[i]!==0xFF) return 1;
-    const m=u[i+1],len=(u[i+2]<<8)|u[i+3];
-    if(m===0xE1&&u[i+4]===0x45&&u[i+5]===0x78&&u[i+6]===0x69&&u[i+7]===0x66){
-      const t=i+10;const le=u[t]===0x49;
-      const r16=o=>le?u[o]|(u[o+1]<<8):(u[o]<<8)|u[o+1];
-      const r32=o=>le?(u[o]|(u[o+1]<<8)|(u[o+2]<<16)|(u[o+3]<<24))>>>0:((u[o]<<24)|(u[o+1]<<16)|(u[o+2]<<8)|u[o+3])>>>0;
-      const ifd=t+r32(t+4);const n=r16(ifd);
-      for(let k=0;k<n;k++){const e=ifd+2+k*12;if(r16(e)===0x0112)return r16(e+8);}
-      return 1;
-    }
-    if(m===0xDA) return 1;
-    i+=2+len;
-  }
-  return 1;
-}
-function loadImage(blob){return new Promise((res,rej)=>{const url=URL.createObjectURL(blob);const im=new Image();im.onload=()=>res(im);im.onerror=()=>rej(new Error("Gambar tidak bisa dibaca."));im.src=url;});}
+
+export function loadImage(blob){return new Promise((res,rej)=>{const url=URL.createObjectURL(blob);const im=new Image();im.onload=()=>res(im);im.onerror=()=>rej(new Error("Gambar tidak bisa dibaca."));im.src=url;});}
 
 /* ---------------- App state ---------------- */
-let current=null;      // current tool
-let items=[];          // [{id,file,bytes,thumbBox,pageCount}]
-let pages=[];          // page grid: [{index,rot,deleted,sel}]
-let pageThumbs=[];     // canvases, by original page index
-let gridToken=0;
-let lastUrl=null;
-let uid=0;
+export let current=null;      // current tool
+export let items=[];          // [{id,file,bytes,thumbBox,pageCount}]
+export let pages=[];          // page grid: [{index,rot,deleted,sel}]
+export let pageThumbs=[];     // canvases, by original page index
+export let gridToken=0;
+export let lastUrl=null;
+export let uid=0;
 
-const ZOOM_SVG='<svg viewBox="0 0 24 24" fill="none" stroke="#333" stroke-width="2.2" stroke-linecap="round"><circle cx="10.5" cy="10.5" r="6"/><path d="M15 15l5 5M10.5 8v5M8 10.5h5"/></svg>';
-const PV_HTML=`<div id="pvWrap" class="hidden"><label class="l" style="font-size:13px;font-weight:600;display:block;margin-bottom:6px">Pratinjau langsung</label>
+export const ZOOM_SVG='<svg viewBox="0 0 24 24" fill="none" stroke="#333" stroke-width="2.2" stroke-linecap="round"><circle cx="10.5" cy="10.5" r="6"/><path d="M15 15l5 5M10.5 8v5M8 10.5h5"/></svg>';
+export const PV_HTML=`<div id="pvWrap" class="hidden"><label class="l" style="font-size:13px;font-weight:600;display:block;margin-bottom:6px">Pratinjau langsung</label>
   <div class="pv" id="pv" title="Klik untuk memperbesar"><div class="pvmsg">Memuat…</div></div>
   <div class="pvnav"><button type="button" id="pvPrev">‹</button><span id="pvInfo"></span><button type="button" id="pvNext">›</button></div></div>`;
 
 
 
-async function embedImage(doc,it,maxPx){ // used by Gambar ke PDF and OCR
+export async function embedImage(doc,it,maxPx){ // used by Gambar ke PDF and OCR
   const u=it.bytes;const isJpg=u[0]===0xFF&&u[1]===0xD8;const isPng=u[0]===0x89&&u[1]===0x50;
   const im=(!isJpg&&!isPng)||maxPx||(isJpg&&jpegOrientation(u)!==1)?await loadImage(it.file):null;
   const big=!!(im&&maxPx&&Math.max(im.naturalWidth,im.naturalHeight)>maxPx);
@@ -227,8 +165,8 @@ async function embedImage(doc,it,maxPx){ // used by Gambar ke PDF and OCR
 /* ---------------- Full-screen viewer ---------------- */
 // openViewer({bytes, password, name, start, order, rots})  for a PDF
 // openViewer({images:[{blob,name}], start})                 for images
-const V={o:null,doc:null,n:0,i:0,rt:0};
-async function openViewer(o){
+export const V={o:null,doc:null,n:0,i:0,rt:0};
+export async function openViewer(o){
   closeViewer();
   V.o=o;$("#viewer").classList.remove("hidden");document.body.style.overflow="hidden";
   $("#vName").textContent=o.name||"";$("#vPage").textContent="";
@@ -241,14 +179,14 @@ async function openViewer(o){
     }else{V.doc=null;V.n=o.images.length;}
     V.i=Math.min(Math.max(o.start||0,0),V.n-1);
     renderViewer();
-  }catch(e){$("#vCanvas").innerHTML=`<div class="vload">${e.message}</div>`;}
+  }catch(e){$("#vCanvas").replaceChildren(el("div",{class:"vload"},e.message));}
 }
-function closeViewer(){
+export function closeViewer(){
   $("#viewer").classList.add("hidden");document.body.style.overflow="";
   if(V.doc&&V.own)V.doc.destroy();V.doc=null;V.o=null;V.rt++;
 }
-function stepViewer(d){if(!V.o)return;const j=V.i+d;if(j<0||j>=V.n)return;V.i=j;renderViewer();}
-async function renderViewer(){
+export function stepViewer(d){if(!V.o)return;const j=V.i+d;if(j<0||j>=V.n)return;V.i=j;renderViewer();}
+export async function renderViewer(){
   const t=++V.rt;const o=V.o;
   $("#vPage").textContent=V.n>1?`Halaman ${V.i+1} / ${V.n}`:"";
   $("#vPrev").disabled=V.i<=0;$("#vNext").disabled=V.i>=V.n-1;
@@ -274,12 +212,12 @@ async function renderViewer(){
 }
 
 /* ---------------- Tool page ---------------- */
-function startTool(def){
+export function startTool(def){
   const go=()=>{try{bootLibs();}catch(e){$("#loading").textContent=e.message;return;}
     $("#loading").remove();openTool(Object.assign({},def,window.TOOL_META||{}));wire();};
   if(document.readyState==="loading") document.addEventListener("DOMContentLoaded",go); else go();
 }
-function openTool(def){
+export function openTool(def){
   closeViewer();
   releaseItems(items);current=def;items=[];pages=[];pageThumbs=[];gridToken++;LP.src=null;LP.id=null;
   $("#tTitle").textContent=current.name;$("#tDesc").textContent=current.desc;
@@ -295,25 +233,25 @@ function openTool(def){
   document.body.classList.toggle("wide",!!current.wide);
   showStage("drop");
 }
-function showStage(s){
+export function showStage(s){
   $("#dropArea").classList.toggle("hidden",s!=="drop");
   $("#workArea").classList.toggle("hidden",s!=="work");
   $("#resultArea").classList.toggle("hidden",s!=="result");
   if(s!=="result"){setStatus("");$("#bar").style.display="none";}
 }
-function toast(msg,opts){if(window.showToast)window.showToast(msg,opts);else setStatus(msg,true);}
-function setStatus(msg,err){const s=$("#status");s.textContent=msg;s.classList.toggle("err",!!err);}
-const RUN={active:false,cancel:false,start:0};
-class CancelError extends Error{constructor(){super("Dibatalkan.");this.cancelled=true;}}
-function showProgress(frac,msg){ // updates the bar; never throws (safe inside callbacks)
+export function toast(msg,opts){if(window.showToast)window.showToast(msg,opts);else setStatus(msg,true);}
+export function setStatus(msg,err){const s=$("#status");s.textContent=msg;s.classList.toggle("err",!!err);}
+export const RUN={active:false,cancel:false,start:0};
+export class CancelError extends Error{constructor(){super("Dibatalkan.");this.cancelled=true;}}
+export function showProgress(frac,msg){ // updates the bar; never throws (safe inside callbacks)
   $("#bar").style.display="block";$("#bar i").style.width=Math.round(Math.min(1,frac)*100)+"%";
   let eta="";const el=(performance.now()-RUN.start)/1000;
   if(RUN.active&&frac>0.04&&frac<0.99&&el>2){const left=el*(1-frac)/frac;eta=left<60?` · sisa ±${Math.max(1,Math.round(left))} dtk`:` · sisa ±${Math.round(left/60)} mnt`;}
   if(msg)setStatus(msg+eta);
 }
-function progress(frac,msg){showProgress(frac,msg);if(RUN.cancel)throw new CancelError();}
+export function progress(frac,msg){showProgress(frac,msg);if(RUN.cancel)throw new CancelError();}
 
-async function addFiles(list){
+export async function addFiles(list){
   const accOk=f=>current.accept==="pdf"?isPdf(f):current.accept==="image"?isImg(f):(isPdf(f)||isImg(f));
   const ok=[...list].filter(accOk);
   if(ok.length<list.length) toast(current.accept==="pdf"?"Sebagian file dilewati karena bukan PDF.":current.accept==="image"?"Sebagian file dilewati karena bukan gambar.":"Sebagian file dilewati karena bukan PDF atau gambar.");
@@ -323,7 +261,7 @@ async function addFiles(list){
   showStage("work");
   await filesChanged();
 }
-async function filesChanged(){
+export async function filesChanged(){
   if(!items.length){showStage("drop");return;}
   if(current.workspace) await current.workspace($("#files")); else if(current.pageGrid) await initPageGrid(); else renderFiles();
   if(current.afterFiles) await current.afterFiles();
@@ -331,7 +269,7 @@ async function filesChanged(){
 }
 
 /* file cards (multi-file tools) */
-function renderFiles(){
+export function renderFiles(){
   const box=$("#files");box.innerHTML="";
   items.forEach((it,i)=>{
     if(!it.thumbBox){
@@ -348,8 +286,8 @@ function renderFiles(){
   });
   if(current.multiple) box.append(el("button",{class:"addmore",type:"button",onclick:()=>$("#picker").click()},"+ Tambah file"));
 }
-const metaText=it=>fmtSize(it.file.size)+(it.pageCount?` · ${it.pageCount} hal.`:"");
-async function makeThumb(it){
+export const metaText=it=>fmtSize(it.file.size)+(it.pageCount?` · ${it.pageCount} hal.`:"");
+export async function makeThumb(it){
   const box=it.thumbBox;
   try{
     if(isImg(it.file)){const im=await loadImage(it.file);box.replaceChildren(im);return;}
@@ -359,14 +297,14 @@ async function makeThumb(it){
     const r=await renderPage(doc,1,Math.min(2,260/vp.height));box.replaceChildren(r.canvas);
   }catch(e){it.locked=/password/i.test(e.message);box.innerHTML=`<span style="font-size:12px;color:var(--muted);padding:8px;text-align:center">${it.locked?"🔒 Terkunci":"Pratinjau tidak tersedia"}</span>`;}
 }
-function viewItem(it){
+export function viewItem(it){
   if(isImg(it.file)){const imgs=items.map(x=>({blob:x.file,name:x.file.name}));openViewer({images:imgs,start:items.indexOf(it)});return;}
   if(it.locked){setStatus("File ini dikunci password, jadi tidak bisa dipratinjau.",true);return;}
   openViewer({doc:jsDoc(it),name:it.file.name});
 }
 
 /* reorder: mouse = drag; touch/pen = long-press, then drag. Arrow buttons are the keyboard/fallback way. */
-function sortable(card,i,arr,rerender){
+export function sortable(card,i,arr,rerender){
   card.classList.add("sortable");card.dataset.idx=i;
   card.addEventListener("contextmenu",e=>{if(e.pointerType!=="mouse")e.preventDefault();});
   card.addEventListener("pointerdown",e=>{
@@ -400,8 +338,8 @@ function sortable(card,i,arr,rerender){
     window.addEventListener("touchmove",block,{passive:false});
   });
 }
-function suppressClick(){const h=e=>{e.stopPropagation();e.preventDefault();};window.addEventListener("click",h,true);setTimeout(()=>window.removeEventListener("click",h,true),60);}
-function moveBtns(arr,i,rerender,label){
+export function suppressClick(){const h=e=>{e.stopPropagation();e.preventDefault();};window.addEventListener("click",h,true);setTimeout(()=>window.removeEventListener("click",h,true),60);}
+export function moveBtns(arr,i,rerender,label){
   const mv=d=>{const j=i+d;if(j<0||j>=arr.length)return;[arr[i],arr[j]]=[arr[j],arr[i]];rerender();
     requestAnimationFrame(()=>{const b=document.querySelector(`.sortable[data-idx="${j}"] .mv${d<0?"l":"r"}`);if(b)b.focus();});};
   return [el("button",{type:"button",class:"mvl",title:`Pindah ${label} ke kiri`,"aria-label":`Pindah ${label} ke kiri`,onclick:()=>mv(-1)},"◀"),
@@ -411,7 +349,7 @@ function moveBtns(arr,i,rerender,label){
 /* ---- PDF structure helpers ---- */
 // Put pages in a new order (PDFPage objects of this doc) without copying them, so bookmarks,
 // forms, links and metadata survive. Inheritable attributes are pushed down to each page first.
-function reorderPages(doc,list){
+export function reorderPages(doc,list){
   const N=PL.PDFName.of;const root=doc.catalog.Pages();const rootRef=doc.catalog.get(N("Pages"));
   for(const p of doc.getPages()) for(const k of ["MediaBox","CropBox","Rotate","Resources"]){
     if(!p.node.get(N(k))){const v=p.node.getInheritableAttribute(N(k));if(v)p.node.set(N(k),v);}
@@ -424,12 +362,12 @@ function reorderPages(doc,list){
   if(doc.pageCache&&doc.pageCache.invalidate) doc.pageCache.invalidate();
   pruneUnreachable(doc);
 }
-function copyInfo(src,out){ // title, author, subject, keywords
+export function copyInfo(src,out){ // title, author, subject, keywords
   try{const t=src.getTitle();if(t)out.setTitle(t);const a=src.getAuthor();if(a)out.setAuthor(a);
     const s=src.getSubject();if(s)out.setSubject(s);const k=src.getKeywords();if(k)out.setKeywords([k]);}catch(e){}
 }
 // Remove objects nothing points to any more (removed pages, their images, old xref/encryption data).
-function pruneUnreachable(doc){
+export function pruneUnreachable(doc){
   const ctx=doc.context;const seen=new Set();const stack=[];
   const visit=v=>{
     if(!v) return;
@@ -444,8 +382,8 @@ function pruneUnreachable(doc){
 }
 
 /* page grid (organize, split, remove) */
-let gridIO=null,gridChain=Promise.resolve();
-async function initPageGrid(){
+export let gridIO=null,gridChain=Promise.resolve();
+export async function initPageGrid(){
   const box=$("#files");box.innerHTML="Memuat halaman…";const token=++gridToken;
   let doc;
   try{doc=await jsDoc(items[0]);}catch(e){box.innerHTML="";setStatus(e.message,true);return;}
@@ -457,7 +395,7 @@ async function initPageGrid(){
   renderPageGrid();
 }
 // thumbnails are drawn only when their card comes near the screen, one at a time
-function queueThumb(idx){
+export function queueThumb(idx){
   const c=pageThumbs[idx];if(!c||c.dataset.state)return;c.dataset.state="queued";const token=gridToken;
   gridChain=gridChain.then(async()=>{
     if(token!==gridToken) return;
@@ -466,12 +404,12 @@ function queueThumb(idx){
     catch(e){c.dataset.state="";}
   });
 }
-function viewPage(i){
+export function viewPage(i){
   const o={doc:jsDoc(items[0]),name:items[0].file.name,start:i};
   if(current.organize){o.order=pages.map(p=>p.index);o.rots={};pages.forEach(p=>o.rots[p.index]=p.rot);}
   openViewer(o);
 }
-function renderPageGrid(){
+export function renderPageGrid(){
   if(!pages.length) return;
   const box=$("#files");box.innerHTML="";
   const mode=current.organize?"organize":current.selMode();
@@ -504,12 +442,12 @@ function renderPageGrid(){
     box.append(card);
   });
 }
-function selToText(){
+export function selToText(){
   const idx=pages.filter(p=>p.sel).map(p=>p.index+1);const parts=[];
   for(let k=0;k<idx.length;){let j=k;while(j+1<idx.length&&idx[j+1]===idx[j]+1)j++;parts.push(j>k?`${idx[k]}-${idx[j]}`:`${idx[k]}`);k=j+1;}
   $(current.selInput).value=parts.join(", ");
 }
-function textToSel(){
+export function textToSel(){
   if(!pages.length) return;
   let set=new Set();
   try{set=new Set(rangesToIdx(parseRanges($(current.selInput).value,pages.length)));}catch(e){}
@@ -517,24 +455,24 @@ function textToSel(){
 }
 
 /* live preview (watermark, page numbers) */
-const LP={src:null,page:0,n:0,timer:null,token:0,bytes:null};
-function wireLivePreview(){
+export const LP={src:null,page:0,n:0,timer:null,token:0,bytes:null};
+export function wireLivePreview(){
   const sched=()=>{clearTimeout(LP.timer);LP.timer=setTimeout(renderLivePreview,180);};
   $("#opts").addEventListener("input",sched);$("#opts").addEventListener("change",sched);
   $("#pvPrev").onclick=()=>{if(LP.page>0){LP.page--;renderLivePreview();}};
   $("#pvNext").onclick=()=>{if(LP.page<LP.n-1){LP.page++;renderLivePreview();}};
   $("#pv").onclick=()=>{if(LP.bytes)openViewer({bytes:LP.bytes,name:`Pratinjau · ${items[0].file.name} · halaman ${LP.page+1}`});};
 }
-async function startLivePreview(){
+export async function startLivePreview(){
   $("#pvWrap").classList.remove("hidden");
   const it=items[0];
   if(LP.id===it.id&&LP.src){renderLivePreview();return;}
   LP.src=null;LP.id=it.id;LP.page=0;LP.bytes=null;
   try{LP.src=await loadPdfLib(it.bytes);LP.n=LP.src.getPageCount();}
-  catch(e){$("#pv").innerHTML=`<div class="pvmsg">${e.message}</div>`;$("#pvInfo").textContent="";return;}
+  catch(e){$("#pv").replaceChildren(el("div",{class:"pvmsg"},e.message));$("#pvInfo").textContent="";return;}
   renderLivePreview();
 }
-async function renderLivePreview(){
+export async function renderLivePreview(){
   if(!LP.src||!current||!current.livePreview) return;
   const t=++LP.token;
   $("#pvInfo").textContent=`${items[0].file.name.length>22?items[0].file.name.slice(0,20)+"…":items[0].file.name} · hal. ${LP.page+1}/${LP.n}`;
@@ -551,12 +489,12 @@ async function renderLivePreview(){
     LP.bytes=bytes;
     const kids=[r.canvas];if(msg)kids.push(el("div",{class:"pvmsg"},msg));
     $("#pv").replaceChildren(...kids);
-  }catch(e){if(t===LP.token)$("#pv").innerHTML=`<div class="pvmsg">${e.message}</div>`;}
+  }catch(e){if(t===LP.token)$("#pv").replaceChildren(el("div",{class:"pvmsg"},e.message));}
 }
 
 /* run + result preview */
-let resToken=0;
-async function runTool(){
+export let resToken=0;
+export async function runTool(){
   if(current.min&&items.length<current.min){setStatus(`Tambahkan minimal ${current.min} file.`,true);return;}
   const btn=$("#go");btn.disabled=true;RUN.active=true;RUN.cancel=false;RUN.start=performance.now();
   const cancel=$("#cancel");cancel.classList.remove("hidden");cancel.disabled=false;
@@ -583,7 +521,7 @@ async function runTool(){
   }
   finally{btn.disabled=false;RUN.active=false;$("#cancel").classList.add("hidden");}
 }
-async function renderResult(entries){
+export async function renderResult(entries){
   const t=++resToken;const grid=$("#rgrid");grid.innerHTML="";
   const MAX=40;
   const pdfName=n=>/\.pdf$/i.test(n);
@@ -638,7 +576,7 @@ async function renderResult(entries){
 }
 
 /* ---------------- wiring ---------------- */
-function wire(){
+export function wire(){
   $("#again").onclick=()=>openTool(current);
   $("#edit").onclick=()=>{resToken++;showStage("work");};
   $("#go").onclick=runTool;

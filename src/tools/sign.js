@@ -1,4 +1,5 @@
-"use strict";
+import {$,baseName,items,pdfBlob,startTool} from "../lib/common.js";
+import {Editor} from "../lib/editor.js";
 Editor.configure({
   tools:["select","sign","date","text"],
   hint:"Klik <b>Tanda tangan</b> untuk membuat tanda tangan, lalu seret ke tempatnya. Tambahkan <b>Tanggal</b> atau <b>Teks</b> (misalnya nama terang) bila perlu.",

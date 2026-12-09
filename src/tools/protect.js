@@ -1,4 +1,4 @@
-"use strict";
+import {$,baseName,items,loadPdfLib,packResults,pdfBlob,progress,startTool} from "../lib/common.js";
 startTool({id:"protect",name:"Kunci PDF",desc:"Lindungi PDF dengan password (enkripsi AES-256).",
   accept:"pdf",multiple:true,action:"Kunci PDF",
   opts:()=>`<div class="field"><label class="l">Password</label><input type="password" id="o_p1" autocomplete="new-password"></div>
