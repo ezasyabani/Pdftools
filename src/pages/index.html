@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PDF Lokal — Alat PDF Offline</title>
+<meta name="description" content="Gabung, pisah, kompres, tanda tangani, edit, dan kunci PDF langsung di perangkat Anda, tanpa mengunggah file.">
+<meta name="theme-color" content="#d9342b">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/icon-192.png">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="stylesheet" href="lib/style.css">
+</head>
+<body>
+<header class="top">
+  <a class="logo" href="index.html"><span class="mark">PDF</span> PDF Lokal</a>
+  <div class="tag"><span class="dot"></span>Berjalan 100% di komputer Anda</div>
+</header>
+<main>
+  <div class="hero">
+    <h1>Semua alat PDF, tanpa unggah file</h1>
+    <p>Gabung, pisah, kompres, tanda tangani, edit, dan kunci PDF. Semua proses terjadi di perangkat Anda dan tetap jalan tanpa internet.</p>
+    <div class="herobtns">
+      <button class="btn2 hidden" id="installBtn" type="button">⬇ Install sebagai aplikasi</button>
+      <a class="btn2" id="zipBtn" href="https://github.com/ezasyabani/Pdftools/releases/latest">Unduh versi offline (ZIP)</a>
+    </div>
+    <p class="mode" id="modeNote"></p>
+  </div>
+{{GROUPS}}
+</main>
+<footer>PDF Lokal v{{VERSION}} · <a href="https://github.com/ezasyabani/Pdftools">kode sumber di GitHub</a> · dibuat dengan pdf-lib, PDF.js, dan Tesseract</footer>
+<script>
+(function(){
+  var note=document.getElementById("modeNote");
+  if(location.protocol==="file:"){
+    note.textContent="Anda memakai versi offline dari folder. Semua alat berjalan tanpa internet.";
+    document.getElementById("zipBtn").classList.add("hidden");
+  }else if("serviceWorker" in navigator){
+    navigator.serviceWorker.register("sw.js").then(function(){
+      note.textContent="Setelah dibuka sekali, halaman ini tetap bisa dipakai tanpa internet.";
+    }).catch(function(){});
+    var deferred=null,btn=document.getElementById("installBtn");
+    window.addEventListener("beforeinstallprompt",function(e){e.preventDefault();deferred=e;btn.classList.remove("hidden");});
+    btn.addEventListener("click",function(){if(!deferred)return;deferred.prompt();deferred.userChoice.finally(function(){deferred=null;btn.classList.add("hidden");});});
+    window.addEventListener("appinstalled",function(){btn.classList.add("hidden");});
+  }
+})();
+</script>
+</body>
+</html>

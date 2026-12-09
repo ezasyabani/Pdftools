@@ -1,59 +1,95 @@
 # PDF Lokal
 
-Alat PDF yang mirip iLovePDF, tetapi **berjalan sepenuhnya di komputer Anda tanpa internet**. Semuanya ada dalam satu file HTML. File PDF Anda tidak pernah diunggah ke server mana pun.
+Kumpulan 20 alat PDF yang mirip iLovePDF, tetapi **berjalan sepenuhnya di perangkat Anda**. File PDF tidak pernah diunggah ke server mana pun, dan semua alat tetap bisa dipakai tanpa internet.
 
-## Cara memakai
+## Tiga cara memakai
 
-1. Unduh file [`dist/pdf-lokal.html`](dist/pdf-lokal.html). Di halaman file tersebut, klik tombol **Download raw file**.
-2. Klik dua kali file itu. File akan terbuka di browser (Chrome, Edge, Firefox, atau Safari).
-3. Pilih alat, masukkan file, lalu klik tombol proses. Hasilnya langsung terunduh.
+| Cara | Cocok untuk | Langkah |
+|---|---|---|
+| **1. Buka di browser** | Coba cepat | Buka **https://ezasyabani.github.io/Pdftools/** |
+| **2. Install sebagai aplikasi** | Pemakaian sehari-hari, pembaruan otomatis | Buka alamat di atas, lalu klik **Install sebagai aplikasi** (atau ikon install di bilah alamat Chrome/Edge). Setelah itu PDF Lokal tetap jalan walau tanpa internet. |
+| **3. Versi folder (ZIP)** | Komputer yang benar-benar offline, atau dibagikan lewat flashdisk | Unduh ZIP dari halaman [Releases](https://github.com/ezasyabani/Pdftools/releases/latest), **ekstrak dulu**, lalu klik dua kali `index.html`. |
 
-Setelah file itu tersimpan di komputer, Anda tidak butuh koneksi internet sama sekali.
+Versi ZIP tersedia dalam dua pilihan: **lengkap** (termasuk OCR, sekitar 9 MB) dan **tanpa OCR** (lebih kecil). Kalau `index.html` dibuka langsung dari dalam ZIP tanpa diekstrak, alat-alatnya tidak akan berjalan.
 
 ## Alat yang tersedia
 
-| Alat | Fungsi |
-|---|---|
-| Gabung PDF | Menyatukan beberapa PDF. Urutannya bisa diatur dengan seret dan lepas. |
-| Pisah PDF | Memecah setiap halaman jadi file sendiri, memecah per rentang (mis. `1-3, 4-6`), atau mengambil halaman tertentu saja. |
-| Atur Halaman | Menampilkan pratinjau semua halaman untuk diurutkan ulang, diputar, atau dihapus. |
-| Hapus Halaman | Membuang halaman berdasarkan nomornya. |
-| Putar PDF | Memutar semua halaman 90°, 180°, atau 270°. Bisa untuk banyak file sekaligus. |
-| Kompres PDF | Memperkecil ukuran PDF dengan tiga pilihan tingkat (ringan, sedang, kuat). |
-| Gambar ke PDF | Mengubah JPG, PNG, WEBP, dan format lain menjadi PDF. Ukuran halaman bisa A4, Letter, F4, atau mengikuti gambar. |
-| PDF ke Gambar | Menyimpan halaman PDF sebagai JPG atau PNG pada 72, 150, atau 300 dpi. |
-| Watermark | Menambahkan teks watermark. Warna, transparansi, kemiringan, dan posisinya bisa diatur. |
-| Nomor Halaman | Menambahkan nomor halaman dengan 6 pilihan posisi dan beberapa format. |
-| Kunci PDF | Memberi password pada PDF dengan enkripsi AES-256. |
-| Buka Kunci PDF | Menghapus password dari PDF. Anda harus tahu password-nya. |
+**Atur halaman:** Gabung PDF, Pisah PDF, Atur Halaman (urutkan, putar, hapus lewat pratinjau), Hapus Halaman
 
-Kalau hasilnya lebih dari satu file, semuanya dikemas otomatis dalam satu file ZIP.
+**Optimalkan:** Kompres PDF, OCR (jadikan PDF hasil scan bisa dicari dan disalin; bahasa Indonesia dan Inggris)
 
-### Pratinjau
+**Konversi:** Gambar ke PDF, PDF ke Gambar, PDF ke Teks (`.txt` atau Markdown)
 
-- **Pratinjau hasil:** setelah diproses, hasilnya tampil dulu di layar sebelum diunduh. Kalau belum pas, klik **Ubah pengaturan** untuk kembali tanpa mengulang dari awal.
-- **Penampil layar penuh:** klik thumbnail mana pun untuk memperbesar halaman. Gunakan tombol ‹ › atau panah kiri/kanan di keyboard untuk berpindah halaman, dan Esc untuk menutup.
-- **Pratinjau langsung:** di alat Watermark dan Nomor Halaman, contoh halaman ikut berubah setiap kali pengaturan diubah.
-- **Pilih halaman dengan klik:** di alat Pisah PDF dan Hapus Halaman, cukup klik halamannya. Nomor halaman akan terisi otomatis.
+**Edit PDF:**
+- Edit PDF: tambah teks, gambar, kotak, coretan, atau tutup bagian dengan warna putih.
+- Tanda Tangan: digambar, diketik, atau dari foto, lengkap dengan tanggal.
+- Isi Formulir
+- Potong (Crop), termasuk pemangkasan tepi kosong otomatis
+- Putar PDF
+- Nomor Halaman
+- Watermark
 
-### Catatan
+**Keamanan:**
+- Kunci PDF (AES-256)
+- Buka Kunci PDF
+- Sensor (Redact): permanen, bisa mencari kata secara otomatis.
+- Bandingkan PDF: perbedaan teks dan tampilan.
 
-- **Kompres PDF** mengubah halaman menjadi gambar. Akibatnya, teks di hasilnya tidak bisa dipilih atau dicari lagi. Cara ini paling efektif untuk PDF hasil scan. Kalau hasil kompresi justru lebih besar, alat ini memakai file asli.
-- Belum ada konversi Word, Excel, atau PowerPoint ke PDF dan sebaliknya. Konversi seperti itu butuh mesin pengolah dokumen yang tidak bisa berjalan di dalam satu file HTML.
+Fitur yang ada di semua alat:
+- Pratinjau hasil sebelum diunduh.
+- Penampil layar penuh: klik thumbnail mana pun.
+- Pratinjau langsung untuk watermark dan nomor halaman.
+- Kalau hasilnya banyak file, semuanya dikemas otomatis menjadi satu ZIP.
+
+### Catatan penting
+
+- **Tanda Tangan** menghasilkan tanda tangan *visual* (gambar), bukan tanda tangan elektronik bersertifikat (TTE).
+- **Sensor** mengubah halaman yang disensor menjadi gambar, supaya teks di balik kotak hitam benar-benar hilang. Akibatnya, teks di halaman itu tidak bisa dipilih lagi.
+- **Kompres** juga mengubah halaman menjadi gambar. Cara ini paling efektif untuk PDF hasil scan.
+- **Edit PDF** tidak bisa mengubah teks asli secara langsung. Cara menggantinya: tutup tulisan lama dengan *Tutup putih*, lalu tulis teks baru di atasnya.
+- **Belum didukung:** konversi Word, Excel, atau PowerPoint ke PDF dan sebaliknya; ringkasan dan terjemahan dengan AI; serta PDF/A. Semua ini butuh mesin pengolah dokumen atau model AI yang terlalu besar untuk berjalan di browser.
+
+## Struktur proyek
+
+```
+src/
+  pages/index.html, tool.html, sw.js   template halaman utama, halaman alat, dan service worker
+  lib/common.js                        kode bersama (penampil, pratinjau, ZIP, alur proses)
+  lib/editor.js                        editor untuk Edit PDF, Tanda Tangan, dan Sensor
+  lib/style.css
+  tools/registry.js                    daftar alat (nama, ikon, kelompok, nama halaman)
+  tools/<alat>.js                      kode tiap alat
+  ocr/worker-entry.js                  mesin OCR (Tesseract WebAssembly)
+  icons/
+build.js                               merakit semuanya ke dist/
+```
+
+Hasil build (`dist/`):
+
+```
+index.html
+alat/<nama-alat>.html + .js
+lib/        pdf-lib, PDF.js, dan kode bersama (dipakai semua alat, tidak digandakan)
+ocr/        paket OCR (opsional), dimuat hanya saat alat OCR dipakai
+manifest.webmanifest, sw.js, icons/    untuk aplikasi yang bisa di-install
+```
+
+Semua pustaka dimuat dengan `<script src>` biasa, dan *worker* dijalankan dari blob. Dengan cara ini, versi folder tetap berjalan saat dibuka langsung dari `file://`.
 
 ## Untuk pengembang
 
-Kode aplikasi ada di `src/app.html`. Skrip `build.js` menyematkan pustaka ke dalam HTML (dalam bentuk base64), lalu menghasilkan `dist/pdf-lokal.html`.
-
 ```bash
 npm install
-npm run build     # menghasilkan dist/pdf-lokal.html
-npm test          # membuat contoh PDF lalu menguji semua alat (butuh Python + Playwright + Pillow)
+npm run build    # menghasilkan dist/
+npm run serve    # membuka dist/ di http://localhost:8000
+npm test         # tes otomatis semua alat (butuh Python, Playwright, Pillow, pypdf, poppler-utils)
 ```
+
+Rilis ZIP dibuat otomatis oleh GitHub Actions setiap kali ada tag baru, misalnya `git tag v2.0.1 && git push --tags`. Situs GitHub Pages diperbarui otomatis setiap ada push ke `main`.
 
 ## Pustaka pihak ketiga
 
-- [@cantoo/pdf-lib](https://github.com/cantoo-scribe/pdf-lib): lisensi MIT. Ini fork pdf-lib yang mendukung enkripsi.
-- [PDF.js](https://github.com/mozilla/pdf.js) (pdfjs-dist 3.11.174): lisensi Apache-2.0.
-
-Kedua pustaka disertakan di dalam `dist/pdf-lokal.html` sesuai lisensinya masing-masing.
+- [@cantoo/pdf-lib](https://github.com/cantoo-scribe/pdf-lib): lisensi MIT
+- [PDF.js](https://github.com/mozilla/pdf.js): lisensi Apache-2.0
+- [tesseract-wasm](https://github.com/robertknight/tesseract-wasm) dan [Tesseract](https://github.com/tesseract-ocr/tesseract): lisensi BSD-2 dan Apache-2.0
+- Data bahasa Tesseract ([tessdata](https://github.com/tesseract-ocr/tessdata_best)): lisensi Apache-2.0

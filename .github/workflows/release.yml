@@ -1,0 +1,36 @@
+# Pushing a tag like v2.0.0 builds the offline ZIPs and attaches them to a GitHub Release.
+name: Release
+on:
+  push:
+    tags: ["v*"]
+permissions:
+  contents: write
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      - name: Make ZIPs
+        run: |
+          mkdir -p release
+          cp -r dist pdf-lokal
+          zip -qr release/pdf-lokal-offline-lengkap.zip pdf-lokal
+          rm -rf pdf-lokal/ocr
+          zip -qr release/pdf-lokal-offline-tanpa-ocr.zip pdf-lokal
+          ls -la release
+      - uses: softprops/action-gh-release@v2
+        with:
+          files: release/*.zip
+          body: |
+            **Cara memakai versi offline**
+            1. Unduh salah satu ZIP di bawah:
+               - `pdf-lokal-offline-lengkap.zip`: semua alat, termasuk OCR (sekitar 9 MB).
+               - `pdf-lokal-offline-tanpa-ocr.zip`: lebih kecil, tanpa alat OCR.
+            2. **Ekstrak** ZIP-nya (klik kanan → Extract All). Jangan dibuka langsung dari dalam ZIP.
+            3. Buka folder `pdf-lokal`, lalu klik dua kali `index.html`.

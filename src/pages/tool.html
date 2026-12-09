@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{NAME}} — PDF Lokal</title>
+<meta name="description" content="{{DESC}}">
+<meta name="theme-color" content="#d9342b">
+<link rel="icon" href="../icons/icon-192.png">
+<link rel="manifest" href="../manifest.webmanifest">
+<link rel="stylesheet" href="../lib/style.css">
+</head>
+<body>
+<div class="loading" id="loading">Memuat alat PDF…</div>
+<header class="top">
+  <a class="logo" href="../index.html"><span class="mark">PDF</span> PDF Lokal</a>
+  <div class="tag"><span class="dot"></span>Berjalan 100% di komputer Anda</div>
+</header>
+
+<main>
+  <section id="tool">
+    <a class="back" href="../index.html">← Semua alat</a>
+    <div class="toolhead"><h2 id="tTitle"></h2><p id="tDesc"></p></div>
+
+    <div id="dropArea" class="drop">
+      <button class="big" type="button">Pilih file</button>
+      <div class="hint" id="dropHint">atau seret file ke sini</div>
+    </div>
+
+    <div id="workArea" class="work hidden">
+      <div class="panel left"><div class="files" id="files"></div></div>
+      <div class="panel opts">
+        <h4>Pengaturan</h4>
+        <div id="opts"></div>
+        <button class="go" id="go"></button>
+        <div class="bar" id="bar"><i></i></div>
+        <div class="status" id="status"></div>
+      </div>
+    </div>
+
+    <div id="resultArea" class="panel result hidden">
+      <h3 id="resultTitle">Hasilnya siap</h3>
+      <p id="resultInfo"></p>
+      <div class="rgrid" id="rgrid"></div>
+      <div class="ractions">
+        <button class="btn2" id="edit" type="button">← Ubah pengaturan</button>
+        <a class="dl" id="dl" href="#">Unduh hasil</a>
+      </div>
+      <button class="again" id="again">Proses file lain</button>
+    </div>
+  </section>
+</main>
+<div class="viewer hidden" id="viewer" role="dialog" aria-modal="true">
+  <div class="vh"><span class="vn" id="vName"></span><span class="vp" id="vPage"></span><button type="button" id="vClose" title="Tutup (Esc)">✕ Tutup</button></div>
+  <div class="vb" id="vBody">
+    <button class="nav prev" id="vPrev" type="button" title="Sebelumnya (←)">‹</button>
+    <div class="vc" id="vCanvas"></div>
+    <button class="nav next" id="vNext" type="button" title="Berikutnya (→)">›</button>
+  </div>
+</div>
+<footer>PDF Lokal · file Anda tidak pernah dikirim ke mana pun</footer>
+<input type="file" id="picker" class="hidden" multiple>
+
+<script src="../lib/pdf-lib.min.js"></script>
+<script src="../lib/pdf.min.js"></script>
+<script src="../lib/pdf-worker.js"></script>
+<script src="../lib/common.js"></script>
+{{EXTRA}}<script>window.TOOL_META={{META}};</script>
+<script src="{{SLUG}}.js"></script>
+</body>
+</html>
