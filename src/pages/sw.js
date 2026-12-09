@@ -1,7 +1,7 @@
 // PDF Lokal service worker: makes the site work offline after the first visit.
 // PDF files are never sent anywhere; only the app's own files are cached.
 const CACHE = "pdf-lokal-{{VERSION}}";
-const OCR_CACHE = "pdf-lokal-ocr-{{OCRVERSION}}"; // OCR files are cached on first use; renamed when they change
+const OCR_CACHE = "pdf-lokal-extra-{{OCRVERSION}}"; // OCR pack and Unicode font: cached on first use, renamed when they change
 const PRECACHE = {{PRECACHE}};
 
 self.addEventListener("install", (e) => {
@@ -26,7 +26,7 @@ self.addEventListener("fetch", (e) => {
   if (req.method !== "GET") return;
   const url = new URL(req.url);
   if (url.origin !== location.origin) return;
-  const isOcr = url.pathname.includes("/ocr/");
+  const isOcr = url.pathname.includes("/ocr/") || url.pathname.includes("/extra/");
   e.respondWith((async () => {
     const hit = await caches.match(req, { ignoreSearch: true });
     if (hit) return hit;

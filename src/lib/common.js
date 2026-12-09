@@ -12,7 +12,10 @@ let PL, pdfjs;
 function bootLibs(){
   PL=window.PDFLib; pdfjs=window.pdfjsLib;
   if(!PL||!pdfjs||!window.PDFJS_WORKER_CODE) throw new Error("Pustaka PDF tidak lengkap. Pastikan folder lib/ ada di samping folder alat/.");
-  pdfjs.GlobalWorkerOptions.workerSrc=URL.createObjectURL(new Blob([window.PDFJS_WORKER_CODE],{type:"text/javascript"}));
+  // Hand PDF.js a ready worker: given only a URL, it refuses blob workers on file:// pages
+  // (origin "null") and silently parses on the main thread instead.
+  const url=URL.createObjectURL(new Blob([window.PDFJS_WORKER_CODE],{type:"text/javascript"}));
+  try{pdfjs.GlobalWorkerOptions.workerPort=new Worker(url);}catch(e){pdfjs.GlobalWorkerOptions.workerSrc=url;}
 }
 
 /* ---------------- Helpers ---------------- */
@@ -60,6 +63,23 @@ async function loadPdfJs(bytes,password){
     throw new Error("File PDF tidak bisa dibaca (mungkin rusak).");
   }
 }
+/* Unicode text (letters outside Western Latin): DejaVu Sans + fontkit, loaded on first need */
+let _uni=null;
+function unicodeFontBytes(){
+  if(!_uni){_uni=(async()=>{await loadScript("../extra/fontkit.min.js");await loadScript("../extra/font-unicode.js");return b64ToBytes(window.PDFLOKAL_UNICODE_FONT);})();
+    _uni.catch(()=>{_uni=null;});}
+  return _uni;
+}
+async function embedUnicodeFont(doc){
+  let bytes;try{bytes=await unicodeFontBytes();}catch(e){throw new Error("Font Unicode belum tersedia (folder \"extra\" tidak ditemukan). Hapus huruf khusus atau pakai versi lengkap.");}
+  doc.registerFontkit(window.fontkit.default||window.fontkit);return doc.embedFont(bytes,{subset:true});
+}
+// characters the 14 standard PDF fonts can write (WinAnsi); anything else needs the Unicode font
+const WINANSI_RE=/^[\t\n\r\x20-\x7E\xA0-\xFF€‚ƒ„…†‡ˆ‰Š‹ŒŽ‘’“”•–—˜™š›œžŸ]*$/;
+function fitsStandardFont(font,text){return WINANSI_RE.test(text||"");}
+// standard font when it can write the text, otherwise the Unicode font
+async function fontFor(doc,text,std){const f=await doc.embedFont(std);return fitsStandardFont(f,text)?f:embedUnicodeFont(doc);}
+
 /* one PDF.js document per input file, shared by thumbnails, page grids, viewer and tools */
 function jsDoc(it){if(!it._js){it._js=loadPdfJs(it.bytes);it._js.catch(()=>{});}return it._js;}
 function releaseItems(list){for(const it of list)if(it&&it._js){it._js.then(d=>d.destroy()).catch(()=>{});it._js=null;}}
@@ -104,22 +124,26 @@ const pdfBlob=bytes=>new Blob([bytes],{type:"application/pdf"});
 /* ---- tiny ZIP writer (store, no compression) ---- */
 const CRC_T=(()=>{const t=new Uint32Array(256);for(let n=0;n<256;n++){let c=n;for(let k=0;k<8;k++)c=c&1?0xEDB88320^(c>>>1):c>>>1;t[n]=c>>>0;}return t;})();
 function crc32(u){let c=0xFFFFFFFF;for(let i=0;i<u.length;i++)c=CRC_T[(c^u[i])&255]^(c>>>8);return(c^0xFFFFFFFF)>>>0;}
-async function makeZip(entries){ // [{name, blob}]
+async function deflateRaw(u){const st=new Blob([u]).stream().pipeThrough(new CompressionStream("deflate-raw"));return new Uint8Array(await new Response(st).arrayBuffer());}
+async function makeZip(entries){ // [{name, blob}] -> ZIP; text-like files are compressed, PDF/JPG/PNG are stored as-is
   const enc=new TextEncoder();const parts=[];const central=[];let offset=0;
   const d=new Date();const dt=((d.getFullYear()-1980)<<25)|((d.getMonth()+1)<<21)|(d.getDate()<<16)|(d.getHours()<<11)|(d.getMinutes()<<5)|(d.getSeconds()>>1);
+  const canDeflate=typeof CompressionStream!=="undefined";
   for(const e of entries){
     const data=new Uint8Array(await e.blob.arrayBuffer());const name=enc.encode(e.name);const crc=crc32(data);
+    let body=data,method=0;
+    if(canDeflate&&!/\.(pdf|jpe?g|png|zip|gz|webp)$/i.test(e.name)){try{const z=await deflateRaw(data);if(z.length<data.length*0.95){body=z;method=8;}}catch(_){}}
     const h=new DataView(new ArrayBuffer(30));
-    h.setUint32(0,0x04034b50,true);h.setUint16(4,20,true);h.setUint16(6,0x0800,true);h.setUint16(8,0,true);
+    h.setUint32(0,0x04034b50,true);h.setUint16(4,20,true);h.setUint16(6,0x0800,true);h.setUint16(8,method,true);
     h.setUint16(10,dt&0xFFFF,true);h.setUint16(12,dt>>>16,true);h.setUint32(14,crc,true);
-    h.setUint32(18,data.length,true);h.setUint32(22,data.length,true);h.setUint16(26,name.length,true);h.setUint16(28,0,true);
-    parts.push(h.buffer,name,data);
+    h.setUint32(18,body.length,true);h.setUint32(22,data.length,true);h.setUint16(26,name.length,true);h.setUint16(28,0,true);
+    parts.push(h.buffer,name,body);
     const c=new DataView(new ArrayBuffer(46));
-    c.setUint32(0,0x02014b50,true);c.setUint16(4,20,true);c.setUint16(6,20,true);c.setUint16(8,0x0800,true);c.setUint16(10,0,true);
-    c.setUint16(12,dt&0xFFFF,true);c.setUint16(14,dt>>>16,true);c.setUint32(16,crc,true);c.setUint32(20,data.length,true);c.setUint32(24,data.length,true);
+    c.setUint32(0,0x02014b50,true);c.setUint16(4,20,true);c.setUint16(6,20,true);c.setUint16(8,0x0800,true);c.setUint16(10,method,true);
+    c.setUint16(12,dt&0xFFFF,true);c.setUint16(14,dt>>>16,true);c.setUint32(16,crc,true);c.setUint32(20,body.length,true);c.setUint32(24,data.length,true);
     c.setUint16(28,name.length,true);c.setUint32(42,offset,true);
     central.push(c.buffer,name);
-    offset+=30+name.length+data.length;
+    offset+=30+name.length+body.length;
   }
   const cdSize=central.reduce((s,p)=>s+(p.byteLength??p.length),0);
   const end=new DataView(new ArrayBuffer(22));
@@ -183,16 +207,22 @@ const PV_HTML=`<div id="pvWrap" class="hidden"><label class="l" style="font-size
 
 
 
-async function embedImage(doc,it){
+async function embedImage(doc,it,maxPx){ // used by Gambar ke PDF and OCR
   const u=it.bytes;const isJpg=u[0]===0xFF&&u[1]===0xD8;const isPng=u[0]===0x89&&u[1]===0x50;
-  if(isJpg&&jpegOrientation(u)===1){const img=await doc.embedJpg(u);return{img,w:img.width,h:img.height};}
-  if(isPng){try{const img=await doc.embedPng(u);return{img,w:img.width,h:img.height};}catch(e){}}
-  // other formats or rotated JPEG: redraw via canvas (browser applies EXIF rotation)
-  const im=await loadImage(it.file);const c=document.createElement("canvas");c.width=im.naturalWidth;c.height=im.naturalHeight;
-  const ctx=c.getContext("2d");ctx.fillStyle="#fff";ctx.fillRect(0,0,c.width,c.height);ctx.drawImage(im,0,0);
-  const b=new Uint8Array(await (await canvasBlob(c,"image/jpeg",.92)).arrayBuffer());
-  const img=await doc.embedJpg(b);return{img,w:img.width,h:img.height};
+  const im=(!isJpg&&!isPng)||maxPx||(isJpg&&jpegOrientation(u)!==1)?await loadImage(it.file):null;
+  const big=!!(im&&maxPx&&Math.max(im.naturalWidth,im.naturalHeight)>maxPx);
+  // keep the original bytes when no resize/rotation is needed (no quality loss)
+  if(!big&&isJpg&&jpegOrientation(u)===1){const img=await doc.embedJpg(u);return{img,w:img.width,h:img.height};}
+  if(!big&&isPng){try{const img=await doc.embedPng(u);return{img,w:img.width,h:img.height};}catch(e){}}
+  const src=im||await loadImage(it.file);
+  const s=big?maxPx/Math.max(src.naturalWidth,src.naturalHeight):1;
+  const c=document.createElement("canvas");c.width=Math.round(src.naturalWidth*s);c.height=Math.round(src.naturalHeight*s);
+  const ctx=c.getContext("2d");ctx.fillStyle="#fff";ctx.fillRect(0,0,c.width,c.height);ctx.imageSmoothingQuality="high";ctx.drawImage(src,0,0,c.width,c.height);
+  const img=await doc.embedJpg(await blobBytes(await encodeCanvas(c,"image/jpeg",big?.82:.92)));
+  // the page keeps the original pixel size, so layout does not change when shrinking
+  return{img,w:src.naturalWidth,h:src.naturalHeight};
 }
+
 
 /* ---------------- Full-screen viewer ---------------- */
 // openViewer({bytes, password, name, start, order, rots})  for a PDF

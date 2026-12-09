@@ -47,6 +47,9 @@ for i in range(3):
 w.add_metadata({"/Title": "Buku Contoh"})
 w.write(T + "bm.pdf")
 
+photo.resize((1400, 1050)).save(T + "photo.png")
+subprocess.run(["node", os.path.join(HERE, "make-mixed.js")], check=True)
+
 def text_of(p):
     return subprocess.run(["pdftotext", "-layout", p, "-"], capture_output=True, text=True).stdout
 
@@ -268,12 +271,67 @@ with sync_playwright() as pw:
     # cancel a long job
     open_tool(page, "kompres", ["p60.pdf"])
     page.check("input[value=low]")
+    page.check("#o_raster")
     page.click("#go")
     page.wait_for_function("document.querySelector('#status').textContent.includes('halaman 3')", timeout=30000)
     check(page.is_visible("#cancel"), "cancel button visible while processing")
     page.click("#cancel")
     page.wait_for_function("document.querySelector('#status').textContent.includes('Dibatalkan')", timeout=30000)
     check(page.is_hidden("#resultArea") and page.is_hidden("#cancel"), "cancel stops the job")
+
+    # ---------- Stage 3 checks ----------
+    def img_list(p):
+        rows = subprocess.run(["pdfimages", "-list", p], capture_output=True, text=True).stdout.splitlines()[2:]
+        return [(int(r.split()[3]), int(r.split()[4]), r.split()[8]) for r in rows]
+    # Kompres: images shrink, text stays real text
+    open_tool(page, "kompres", ["mixed.pdf"])
+    process(page)
+    cp = download(page, "mixed_kompres.pdf")
+    before, after = os.path.getsize(T + "mixed.pdf"), os.path.getsize(cp)
+    il = img_list(cp)
+    check(after < before * 0.6, f"compress: {before//1024} KB -> {after//1024} KB")
+    check("Laporan kegiatan dengan foto" in text_of(cp) and "Lampiran foto kedua" in text_of(cp), "compress: text still selectable")
+    check(len(il) == 2 and all(w <= 1600 and e == "jpeg" for w, h, e in il), f"compress: both images (JPEG + Flate) re-encoded {il}")
+    check("2 dari 2 gambar" in page.inner_text("#resultInfo"), "compress: info reports images")
+    # Gambar ke PDF: shrink option
+    open_tool(page, "gambar-ke-pdf", ["photo.jpg"])
+    page.select_option("#o_shrink", "1400")
+    process(page)
+    gp = download(page, "photo_small.pdf")
+    check(img_list(gp)[0][0] == 1400 and os.path.getsize(gp) < os.path.getsize(T + "photo.jpg"), f"img2pdf: photo shrunk to {img_list(gp)[0][:2]}")
+    # Unicode in watermark, editor and forms
+    open_tool(page, "watermark", ["a.pdf"])
+    page.wait_for_selector("#pv canvas", timeout=15000)
+    page.fill("#o_wt", "Ω DRAFT Ж")
+    page.wait_for_timeout(2500)
+    process(page)
+    wp = download(page, "a_wm_unicode.pdf")
+    fonts = subprocess.run(["pdffonts", wp], capture_output=True, text=True).stdout
+    wt = text_of(wp)
+    check("DejaVu" in fonts and "Ω" in wt and "Ж" in wt, "unicode: watermark with Ω/Ж uses DejaVu (diagonal text)")
+    open_tool(page, "edit", ["a.pdf"])
+    page.wait_for_selector(".edpage canvas", timeout=15000)
+    page.click("[data-t=text]")
+    bb = page.query_selector_all(".edlayer")[0].bounding_box()
+    page.mouse.click(bb["x"] + 80, bb["y"] + 120)
+    page.fill("#ep_text", "Şükran — Ωmega")
+    page.wait_for_function("document.querySelector('#ep_font') && document.querySelector('#ep_font').value==='Unicode'", timeout=15000)
+    process(page)
+    ep = download(page, "a_edit_unicode.pdf")
+    check("Şükran — Ωmega" in text_of(ep), "unicode: editor writes Ş/Ω exactly")
+    open_tool(page, "isi-formulir", ["form.pdf"])
+    page.wait_for_selector(".frow")
+    page.fill("#ff0", "Ωlga Şahin")
+    process(page)
+    fp2 = download(page, "form_unicode.pdf")
+    check(PdfReader(fp2).get_fields()["nama_lengkap"].get("/V") == "Ωlga Şahin", "unicode: form value saved")
+    # ZIP: text entries are compressed, still valid
+    zb = page.evaluate("""async()=>{const big='baris teks yang berulang\\n'.repeat(4000);
+      const z=await makeZip([{name:'a.txt',blob:new Blob([big])},{name:'b.pdf',blob:new Blob(['%PDF-1.4 tiny'])}]);
+      return Array.from(new Uint8Array(await z.arrayBuffer()));}""")
+    open(OUT + "t.zip", "wb").write(bytes(zb))
+    zf = zipfile.ZipFile(OUT + "t.zip")
+    check(zf.getinfo("a.txt").compress_type == 8 and zf.read("a.txt").decode().count("baris") == 4000 and zf.getinfo("b.pdf").compress_type == 0, "zip: text deflated, pdf stored, content intact")
 
     b.close()
 

@@ -14,8 +14,10 @@
     "pdfjs-dist": "3.11.174"
   },
   "devDependencies": {
+    "@cantoo/fontkit": "^2.0.12",
     "@tesseract.js-data/eng": "^1.0.0",
     "@tesseract.js-data/ind": "^1.0.0",
+    "dejavu-fonts-ttf": "^2.37.3",
     "esbuild": "^0.28.2",
     "tesseract-wasm": "^0.11.0"
   }

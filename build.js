@@ -34,6 +34,11 @@ write("lib/pdf-worker.js",
 for (const f of fs.readdirSync(r("src/lib"))) write("lib/" + f, fs.readFileSync(r("src/lib", f)));
 for (const f of fs.readdirSync(r("src/icons"))) write("icons/" + f, fs.readFileSync(r("src/icons", f)));
 
+/* ---- extras loaded only when needed (cached on first use by the offline app) ---- */
+write("extra/fontkit.min.js", fs.readFileSync(nm("@cantoo/fontkit/dist/fontkit.umd.min.js")));
+write("extra/font-unicode.js", 'window.PDFLOKAL_UNICODE_FONT="' +
+  fs.readFileSync(nm("dejavu-fonts-ttf/ttf/DejaVuSans.ttf")).toString("base64") + '";\n');
+
 /* ---- tool pages ---- */
 const tpl = fs.readFileSync(r("src/pages/tool.html"), "utf8");
 const built = [];
@@ -113,12 +118,13 @@ const list = [];
     if (fs.statSync(path.join(DIST, rel)).isDirectory()) walk(rel); else list.push(rel);
   }
 })("");
-const precache = ["./", ...list.filter((f) => !f.startsWith("ocr/"))].sort();
+const lazy = (f) => f.startsWith("ocr/") || f.startsWith("extra/");
+const precache = ["./", ...list.filter((f) => !lazy(f))].sort();
 const hash = crypto.createHash("sha256");
 for (const f of list.sort()) hash.update(f).update(fs.readFileSync(path.join(DIST, f)));
 const version = pkg.version + "-" + hash.digest("hex").slice(0, 10);
 const ocrHash = crypto.createHash("sha256");
-for (const f of list.filter((f) => f.startsWith("ocr/")).sort()) ocrHash.update(f).update(fs.readFileSync(path.join(DIST, f)));
+for (const f of list.filter(lazy).sort()) ocrHash.update(f).update(fs.readFileSync(path.join(DIST, f)));
 write("sw.js", fs.readFileSync(r("src/pages/sw.js"), "utf8")
   .replace("{{VERSION}}", version).replace("{{OCRVERSION}}", ocrHash.digest("hex").slice(0, 10))
   .replace("{{PRECACHE}}", JSON.stringify(precache)));

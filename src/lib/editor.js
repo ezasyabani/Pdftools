@@ -7,6 +7,7 @@ const Editor=(()=>{
     Helvetica:{css:"Helvetica, Arial, sans-serif",base:.945,std:["Helvetica","HelveticaBold"]},
     Times:{css:"'Times New Roman', Times, serif",base:.937,std:["TimesRoman","TimesRomanBold"]},
     Courier:{css:"'Courier New', Courier, monospace",base:.866,std:["Courier","CourierBold"]},
+    Unicode:{css:"PDFLokalUnicode, 'DejaVu Sans', sans-serif",base:.946,std:null}, // DejaVu Sans, for letters outside Western Latin
   };
   const TOOLDEF={
     select:["↖","Pilih"],text:["T","Teks"],image:["🖼","Gambar"],rect:["▭","Kotak"],whiteout:["◻","Tutup putih"],
@@ -20,15 +21,33 @@ const Editor=(()=>{
   async function metrics(){ // exact text widths from the same standard fonts that pdf-lib writes
     if(S.fontDoc) return;
     S.fontDoc=await PL.PDFDocument.create();
-    for(const f of Object.values(FONTS)) for(const k of f.std) S.fonts[k]=await S.fontDoc.embedFont(PL.StandardFonts[k]);
+    for(const f of Object.values(FONTS)) for(const k of (f.std||[])) S.fonts[k]=await S.fontDoc.embedFont(PL.StandardFonts[k]);
   }
-  const fontKey=o=>FONTS[o.font].std[o.bold?1:0];
+  const fontKey=o=>o.font==="Unicode"?"Unicode":FONTS[o.font].std[o.bold?1:0];
+  const txt=o=>o.font==="Unicode"?o.text:winAnsi(o.text);
+  let uniLoading=null;
+  function ensureUnicode(){ // metrics + on-screen font from the same DejaVu Sans bytes that go into the PDF
+    if(S.fonts.Unicode) return Promise.resolve();
+    if(!uniLoading) uniLoading=(async()=>{
+      const bytes=await unicodeFontBytes();
+      S.fontDoc.registerFontkit(window.fontkit.default||window.fontkit);S.fonts.Unicode=await S.fontDoc.embedFont(bytes,{subset:true});
+      try{const ff=new FontFace("PDFLokalUnicode",bytes);await ff.load();document.fonts.add(ff);}catch(e){}
+    })().catch(e=>{uniLoading=null;throw e;});
+    return uniLoading;
+  }
+  async function useUnicode(o){
+    try{await ensureUnicode();}catch(e){toast("Font Unicode tidak tersedia; huruf khusus akan diganti tanda tanya.");return;}
+    const ta=document.activeElement&&document.activeElement.id==="ep_text"?document.activeElement:null;const pos=ta?ta.selectionStart:0;
+    o.font="Unicode";o.bold=false;measureText(o);drawObj(o);showProps();
+    if(ta){const n=$("#ep_text");if(n){n.focus();n.setSelectionRange(pos,pos);}}
+    toast("Huruf khusus terdeteksi. Teks ini memakai font Unicode (DejaVu Sans).");
+  }
   function winAnsi(t){ // keep only characters the standard PDF fonts can write
     return t.replace(/[‘’]/g,"'").replace(/[“”]/g,'"').replace(/[–—]/g,"-").replace(/…/g,"...")
       .replace(/[^\n\x20-\x7E -ÿ€]/g,"?");
   }
   function measureText(o){
-    const f=S.fonts[fontKey(o)];const lines=winAnsi(o.text||" ").split("\n");
+    const f=S.fonts[fontKey(o)]||S.fonts.Helvetica;const lines=(txt(o)||" ").split("\n");
     o.w=Math.max(8,...lines.map(l=>f.widthOfTextAtSize(l||" ",o.size)));o.h=lines.length*o.size*1.2;
   }
   function pageAt(clientY){ // page under the middle of the view
@@ -177,7 +196,7 @@ const Editor=(()=>{
     const pad=o.type==="draw"?o.width:0;
     Object.assign(e.style,{left:(o.x-pad)*s+"px",top:(o.y-pad)*s+"px",width:(o.w+2*pad)*s+"px",height:(o.h+2*pad)*s+"px",opacity:o.opacity??1});
     if(o.type==="text"){
-      e.textContent=winAnsi(o.text);
+      e.textContent=txt(o);
       Object.assign(e.style,{fontSize:o.size*s+"px",lineHeight:o.size*1.2*s+"px",fontFamily:FONTS[o.font].css,fontWeight:o.bold?"700":"400",color:o.color});
     }else if(o.type==="image"){
       if(!e.querySelector("img")) e.append(el("img",{src:o.url,draggable:"false"}));
@@ -207,7 +226,7 @@ const Editor=(()=>{
       <div class="row"><div class="field"><label class="l">Ukuran</label><input type="number" id="ep_size" min="4" max="200" value="${Math.round(o.size*10)/10}"></div>
       <div class="field"><label class="l">Warna</label><input type="color" id="ep_color" value="${o.color}" class="colorin"></div></div>
       <div class="row"><div class="field"><label class="l">Huruf</label><select id="ep_font">${Object.keys(FONTS).map(f=>`<option ${f===o.font?"selected":""}>${f}</option>`).join("")}</select></div>
-      <div class="field"><label class="l">&nbsp;</label><label style="display:flex;gap:6px;font-size:14px;padding-top:8px"><input type="checkbox" id="ep_bold" ${o.bold?"checked":""}> Tebal</label></div></div>`);
+      <div class="field"><label class="l">&nbsp;</label><label style="display:flex;gap:6px;font-size:14px;padding-top:8px"><input type="checkbox" id="ep_bold" ${o.bold?"checked":""} ${o.font==="Unicode"?"disabled":""}> Tebal</label></div></div>`);
     if(o.type==="rect"&&!o.redact) parts.push(`<div class="row"><div class="field"><label class="l">Isi</label><input type="color" id="ep_fill" value="${o.fill||"#ffffff"}" class="colorin"><label style="font-size:12px;display:flex;gap:5px;margin-top:4px"><input type="checkbox" id="ep_nofill" ${o.fill?"":"checked"}> tanpa isi</label></div>
       <div class="field"><label class="l">Garis</label><input type="color" id="ep_stroke" value="${o.stroke||"#d9342b"}" class="colorin"><label style="font-size:12px;display:flex;gap:5px;margin-top:4px"><input type="checkbox" id="ep_nostroke" ${o.stroke?"":"checked"}> tanpa garis</label></div></div>`);
     if(o.type==="draw") parts.push(`<div class="row"><div class="field"><label class="l">Warna</label><input type="color" id="ep_pcolor" value="${o.color}" class="colorin"></div>
@@ -218,10 +237,14 @@ const Editor=(()=>{
     box.innerHTML=`<div class="proptitle">${{text:"Teks",image:o.sig?"Tanda tangan":"Gambar",rect:o.redact?"Kotak sensor":"Kotak",draw:"Coretan"}[o.type]} · halaman ${o.page+1}</div>`+parts.join("");
     const on=(id,ev,fn)=>{const x=$("#"+id);if(x)x.addEventListener(ev,fn);};
     const upd=()=>{if(o.type==="text")measureText(o);drawObj(o);};
-    on("ep_text","input",e=>{o.text=e.target.value;upd();});
+    on("ep_text","input",e=>{o.text=e.target.value;upd();
+      if(o.font!=="Unicode"&&!fitsStandardFont(S.fonts[fontKey(o)],o.text)) useUnicode(o);});
     on("ep_size","input",e=>{o.size=Math.max(4,Math.min(200,+e.target.value||o.size));upd();});
     on("ep_color","input",e=>{o.color=e.target.value;upd();});
-    on("ep_font","change",e=>{o.font=e.target.value;upd();});
+    on("ep_font","change",async e=>{const v=e.target.value;
+      if(v==="Unicode"){await useUnicode(o);return;}
+      if(!fitsStandardFont(S.fonts[FONTS[v].std[0]],o.text)){toast("Teks ini berisi huruf khusus yang hanya bisa ditulis dengan font Unicode.");e.target.value=o.font;return;}
+      o.font=v;upd();showProps();});
     on("ep_bold","change",e=>{o.bold=e.target.checked;upd();});
     on("ep_fill","input",e=>{o.fill=e.target.value;$("#ep_nofill").checked=false;upd();});
     on("ep_nofill","change",e=>{o.fill=e.target.checked?null:$("#ep_fill").value;upd();});
@@ -305,8 +328,8 @@ const Editor=(()=>{
       const o=S.objs[k];const p=pages[o.page];const {vh,r}=visualBox(p);const rot=PL.degrees(r);
       progress(k/S.objs.length,"Menyimpan perubahan…");
       if(o.type==="text"){
-        const key=fontKey(o);fonts[key]=fonts[key]||await d.embedFont(PL.StandardFonts[key]);
-        winAnsi(o.text).split("\n").forEach((line,li)=>{
+        const key=fontKey(o);fonts[key]=fonts[key]||(key==="Unicode"?await embedUnicodeFont(d):await d.embedFont(PL.StandardFonts[key]));
+        txt(o).split("\n").forEach((line,li)=>{
           if(!line) return;const by=o.y+li*o.size*1.2+FONTS[o.font].base*o.size;const u=toUser(p,o.x,vh-by);
           p.drawText(line,{x:u.x,y:u.y,size:o.size,font:fonts[key],color:rgbOf(o.color),rotate:rot});
         });

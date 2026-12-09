@@ -143,11 +143,3 @@ startTool({
   }
 });
 
-async function embedImage(doc,it){ // same rules as Gambar ke PDF
-  const u=it.bytes;const isJpg=u[0]===0xFF&&u[1]===0xD8;const isPng=u[0]===0x89&&u[1]===0x50;
-  if(isJpg&&jpegOrientation(u)===1){const img=await doc.embedJpg(u);return{img};}
-  if(isPng){try{return{img:await doc.embedPng(u)};}catch(e){}}
-  const im=await loadImage(it.file);const c=el("canvas");c.width=im.naturalWidth;c.height=im.naturalHeight;
-  const x=c.getContext("2d");x.fillStyle="#fff";x.fillRect(0,0,c.width,c.height);x.drawImage(im,0,0);
-  return{img:await doc.embedJpg(new Uint8Array(await (await canvasBlob(c,"image/jpeg",.92)).arrayBuffer()))};
-}

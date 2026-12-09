@@ -75,12 +75,14 @@ async function fillDoc(){
     else if(f.kind==="dropdown"){if(inp.value)fld.select(inp.value);else fld.clear();}
     else if(f.kind==="list"){const v=[...inp.selectedOptions].map(o=>o.value);if(v.length)fld.select(v);else fld.clear();}
   });
+  // letters outside Western Latin get the Unicode font for the field appearances
+  const typed=formFields.map((f,i)=>f.kind==="text"?document.getElementById("ff"+i).value:"").join(" ");
+  const font=await fontFor(d,typed,PL.StandardFonts.Helvetica);
   try{
-    const font=await d.embedFont(PL.StandardFonts.Helvetica);
     form.updateFieldAppearances(font);
     if($("#o_flat").checked) form.flatten();
   }catch(e){
-    if(/WinAnsi|encode/i.test(e.message)) throw new Error("Ada huruf yang tidak didukung font formulir (misalnya emoji atau aksara non-Latin). Hapus huruf tersebut lalu coba lagi.");
+    if(/WinAnsi|encode|glyph/i.test(e.message)) throw new Error("Ada huruf yang tidak bisa ditulis (misalnya emoji). Hapus huruf tersebut lalu coba lagi.");
     throw e;
   }
   return d.save();

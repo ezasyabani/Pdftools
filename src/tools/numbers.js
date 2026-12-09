@@ -24,7 +24,7 @@ startTool({id:"numbers",name:"Nomor Halaman",desc:"Tambahkan nomor halaman denga
    <div class="field"><label class="l">Ukuran</label><input type="number" id="o_nz" value="11" min="6" max="48"></div></div>
    <div class="field"><label style="display:flex;gap:8px;font-size:14px"><input type="checkbox" id="o_nskip"> Lewati halaman pertama (sampul)</label></div>`,
   livePreview:true,
-  async preview(d,idx,count){const o=readNum();const txt=numberText(idx,count,o);if(!txt)return "Halaman ini dilewati (sampul), jadi tidak diberi nomor.";const font=await d.embedFont(PL.StandardFonts.Helvetica);drawNumber(d.getPage(0),txt,o,font);},
+  async preview(d,idx,count){const o=readNum();const txt=numberText(idx,count,o);if(!txt)return "Halaman ini dilewati (sampul), jadi tidak diberi nomor.";const font=await fontFor(d,txt,PL.StandardFonts.Helvetica);drawNumber(d.getPage(0),txt,o,font);},
   async run(){
     const o=readNum();const res=[];
     for(let f=0;f<items.length;f++){

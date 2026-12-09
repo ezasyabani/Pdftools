@@ -24,12 +24,12 @@ startTool({id:"watermark",name:"Watermark",desc:"Tambahkan teks watermark sepert
    <div class="field"><label class="l">Kemiringan</label><select id="o_wa"><option value="45" selected>Diagonal (45°)</option><option value="0">Mendatar</option><option value="-45">Diagonal terbalik</option></select></div>
    <div class="field"><label class="l">Posisi</label><select id="o_wp"><option value="center">Tengah</option><option value="tile">Ulang memenuhi halaman</option></select></div>`,
   livePreview:true,
-  async preview(d){const o=readWm();const font=await d.embedFont(PL.StandardFonts.HelveticaBold);drawWatermark(d.getPage(0),o,font);},
+  async preview(d){const o=readWm();const font=await fontFor(d,o.text,PL.StandardFonts.HelveticaBold);drawWatermark(d.getPage(0),o,font);},
   async run(){
     const o=readWm();const res=[];
     for(let f=0;f<items.length;f++){
       progress(f/items.length,`Memproses ${items[f].file.name}…`);
-      const d=await loadPdfLib(items[f].bytes);const font=await d.embedFont(PL.StandardFonts.HelveticaBold);
+      const d=await loadPdfLib(items[f].bytes);const font=await fontFor(d,o.text,PL.StandardFonts.HelveticaBold);
       for(const p of d.getPages()) drawWatermark(p,o,font);
       res.push({name:`${baseName(items[f].file.name)}_watermark.pdf`,blob:pdfBlob(await d.save())});
     }
